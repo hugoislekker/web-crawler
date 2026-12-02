@@ -62,6 +62,12 @@ Je browser opent op http://localhost:8000. Kies een artikel of plak een link. De
 
 Hoe kiest de spin? Een zin scoort hoog als hij woorden bevat die vaak in de tekst terugkomen, aan het begin van een alinea staat, over de titel gaat, of woorden bevat als "belangrijkste", "daardoor" of "is een". Ongeveer een kwart van de zinnen wordt gemarkeerd (bij hele lange teksten maximaal 60), verspreid over de tekst. Menuregels, tabellen en categorieën slaat hij over. Met de knop **⏭ Alles** zie je meteen het resultaat, zonder dat de spin het hele artikel hoeft af te lopen. Je kunt de snelheid kiezen en een vraag stellen over het artikel (via gemma). Stoppen met Ctrl + C.
 
+Via **⚙ Instellingen** kun je:
+- **zoeken**: typ woorden (één per regel). Zinnen waarin ze staan krijgen een roze vak "GEZOCHT" en komen bovenaan rechts;
+- de **kleur van de spin** kiezen (tien kleuren, ook regenboog) en de pagina **donker of licht** maken.
+
+Als de spin iets vindt, strekt hij een poot uit naar dat woord, spant er een draad naartoe en laat het getal groot oplichten. Rechts naast de tekst staat een strook met gekleurde streepjes: dat zijn alle vondsten. Klik erop om erheen te springen. Met **Ga naar…** spring je naar een kopje. Je instellingen blijven bewaard.
+
 ## Documenten lezen (bijvoorbeeld een PO)
 
 Klik in de spin-pagina op **Document openen**, of sleep een PDF- of Word-bestand (.docx) op de pagina. De spin leest het en markeert:

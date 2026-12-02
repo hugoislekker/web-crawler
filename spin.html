@@ -25,6 +25,11 @@
     --gewricht: #ff6b8b;
     --knop: #20262d;
     --knop-actief: #e8ecf1;
+    --zoek: #ff4fd8;
+  }
+  :root[data-pagina="licht"] {
+    --bg: #f5f6f8; --paneel: #ffffff; --lijn: #d8dce2; --tekst: #6a7380; --gelezen: #1f2328;
+    --kop: #0d1117; --knop: #eef0f3; --knop-actief: #1f2328;
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; background: var(--bg); color: var(--tekst);
@@ -53,10 +58,18 @@
   .w { transition: color .3s; }
   .w.gelezen { color: var(--gelezen); }
   .fig { border-radius: 4px; padding: 0 2px; }
-  .fig.gevonden { color: var(--cijfer); background: var(--cijfer-bg);
-    outline: 1.5px solid var(--cijfer); animation: flits .6s ease-out; }
+  .fig.gevonden { color: #14161a; background: var(--cijfer); font-weight: 600;
+    box-shadow: 0 0 10px var(--cijfer); animation: flits .6s ease-out; }
+  .w.zoekwoord.gelezen { color: #14161a; background: var(--zoek); border-radius: 4px; padding: 0 2px;
+    box-shadow: 0 0 10px var(--zoek); font-weight: 600; }
+  .pop { position: absolute; z-index: 6; pointer-events: none; transform: translate(-50%, -100%);
+    font: 700 26px ui-monospace, Consolas, monospace; color: #14161a; background: var(--gewricht);
+    padding: 2px 10px; border-radius: 6px; box-shadow: 0 0 18px var(--gewricht);
+    animation: opkomen 1.8s ease-out forwards; white-space: nowrap; }
+  @keyframes opkomen { 0% { opacity: 0; margin-top: 8px; } 15% { opacity: 1; margin-top: 0; }
+    75% { opacity: 1; } 100% { opacity: 0; margin-top: -14px; } }
   /* Belangrijke zinnen krijgen een gearceerd blok (zie #markeringen). */
-  .zin.obs .w, .zin.eis .w, .zin.deadline .w, .zin.kern .w { color: var(--kop); }
+  .zin.obs .w, .zin.eis .w, .zin.deadline .w, .zin.kern .w, .zin.zoek .w { color: var(--kop); }
   #markeringen { position: absolute; left: 0; top: 0; pointer-events: none; z-index: 1; overflow: visible; }
   #artikel { z-index: 2; }
   #markeringen .rand { fill: none; stroke-width: 1.5; stroke-dasharray: 1200; stroke-dashoffset: 1200;
@@ -69,13 +82,15 @@
   #markeringen.stil * { animation: none !important; opacity: 1 !important; stroke-dashoffset: 0 !important; }
   @keyframes teken { to { stroke-dashoffset: 0; } }
   @keyframes verschijn { to { opacity: 1; } }
-  .fig.jaar.gevonden { outline: none; background: none; animation: none;
-    box-shadow: inset 0 -1px 0 var(--cijfer); }
-  .zin.deadline .fig.gevonden { color: var(--deadline); outline-color: var(--deadline); }
+  .fig.jaar.gevonden { outline: none; background: none; animation: none; color: var(--cijfer);
+    font-weight: inherit; box-shadow: inset 0 -1px 0 var(--cijfer); }
+  .zin.deadline .fig.gevonden:not(.jaar) { background: var(--deadline); box-shadow: 0 0 10px var(--deadline); }
   @keyframes flits { from { box-shadow: 0 0 0 8px rgba(255,180,84,.45); } to { box-shadow: 0 0 0 0 rgba(255,180,84,0); } }
 
-  #spin { position: absolute; left: 0; top: 0; width: 120px; height: 120px;
-    pointer-events: none; z-index: 5; overflow: visible; }
+  #spin { position: absolute; left: 0; top: 0; width: 180px; height: 180px;
+    pointer-events: none; z-index: 5; overflow: visible;
+    filter: drop-shadow(0 0 3px var(--spin)) drop-shadow(0 0 8px var(--gewricht)); }
+  #draadlijn { filter: drop-shadow(0 0 3px var(--gewricht)); }
   #draad { position: absolute; left: 0; top: 0; pointer-events: none; z-index: 4; overflow: visible; }
 
   aside { border-left: 1px solid var(--lijn); background: var(--paneel); overflow-y: auto; padding: 16px; }
@@ -99,6 +114,38 @@
   #antwoord { white-space: pre-wrap; font-size: 14px; color: var(--gelezen);
     background: var(--bg); border: 1px solid var(--lijn); border-radius: 8px; padding: 10px; display: none; }
 
+  main { position: relative; }
+  #minikaart { position: absolute; top: 10px; bottom: 10px; right: 320px; width: 8px; z-index: 8;
+    border-radius: 4px; background: var(--lijn); cursor: pointer; }
+  #minikaart i { position: absolute; left: -2px; right: -2px; height: 3px; border-radius: 2px; }
+  #minikaart b { position: absolute; left: -3px; right: -3px; border: 1px solid var(--kop);
+    border-radius: 4px; opacity: .5; }
+
+  #instellingen { position: absolute; top: 58px; right: 16px; z-index: 30; width: min(460px, calc(100vw - 32px));
+    max-height: calc(100vh - 140px); overflow-y: auto; background: var(--paneel); border: 1px solid var(--lijn);
+    border-radius: 14px; padding: 16px; box-shadow: 0 20px 60px rgba(0,0,0,.5); display: none; }
+  #instellingen.open { display: block; }
+  #instellingen h4 { color: var(--kop); margin: 4px 0 8px; font-size: 15px; }
+  #instellingen h4 span { color: var(--tekst); font-weight: 400; font-size: 13px; }
+  #instellingen section { border: 1px solid var(--lijn); border-radius: 12px; padding: 12px; margin-bottom: 12px; }
+  #zoektermen { width: 100%; min-height: 96px; resize: vertical; font: inherit; color: var(--kop);
+    background: var(--bg); border: 1.5px solid var(--obs); border-radius: 10px; padding: 8px 10px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 4px; }
+  .chips button { font-size: 13px; padding: 3px 10px; border-radius: 999px; }
+  .kleuren { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+  .kleuren button { display: grid; justify-items: center; gap: 2px; padding: 8px 4px; font-size: 12px;
+    color: var(--tekst); border-radius: 10px; }
+  .kleuren button.actief { background: var(--knop); color: var(--kop); border: 2px solid var(--obs); }
+  .kleuren svg { width: 46px; height: 46px; overflow: visible; }
+
+  #live { font: 600 12px ui-monospace, Consolas, monospace; color: var(--tekst); letter-spacing: .06em; }
+  #live.aan { color: #ff4f6d; }
+  #live.aan::before { animation: knipper 1s infinite; }
+  #live::before { content: "● "; }
+  @keyframes knipper { 50% { opacity: .2; } }
+  #teller .z { color: var(--zoek); font-weight: 600; }
+  #teller .t { color: var(--kop); opacity: .7; }
+
   footer { display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
     padding: 10px 16px; border-top: 1px solid var(--lijn); background: var(--paneel); }
   .groep { display: flex; gap: 4px; }
@@ -114,6 +161,7 @@
   .leeg { text-align: center; margin-top: 15vh; }
 
   @media (max-width: 860px) {
+    #minikaart { right: 4px; }
     main { grid-template-columns: 1fr; }
     aside { display: none; }
     #lezer { padding: 24px 16px 120px; }
@@ -128,11 +176,33 @@
   <button id="haal">Ophalen</button>
   <button id="open-doc" title="PDF, Word (.docx) of tekst">📄 Document openen</button>
   <input id="bestand" type="file" accept=".pdf,.docx,.txt,.md" hidden>
+  <button id="knop-instellingen">⚙ Instellingen</button>
 </header>
+
+<div id="instellingen" role="dialog" aria-label="Instellingen">
+  <section>
+    <h4>1 · Zoeken <span>optioneel</span></h4>
+    <textarea id="zoektermen" placeholder="Eén per regel, bijvoorbeeld:&#10;oorzaak&#10;gevolgen&#10;hoeveel mensen"></textarea>
+    <div class="chips" id="zoekchips">
+      <button data-t="oorzaak">+ oorzaak</button><button data-t="gevolg">+ gevolg</button>
+      <button data-t="belangrijk">+ belangrijk</button><button data-t="conclusie">+ conclusie</button>
+      <button data-t="is een">+ definitie</button><button data-t="procent">+ procent</button>
+    </div>
+    <p class="uitleg" style="margin:6px 0 0">Laat leeg en de spin leest de hele tekst en kiest zelf wat belangrijk is.</p>
+  </section>
+  <section>
+    <h4>2 · Uiterlijk</h4>
+    <div style="font-size:13px;margin-bottom:6px">Kleuren van de spin</div>
+    <div class="kleuren" id="kleuren"></div>
+    <div style="font-size:13px;margin:12px 0 6px">Pagina</div>
+    <div class="groep" id="paginakeuze"><button data-p="donker">Donker</button><button data-p="licht">Licht</button></div>
+  </section>
+  <button id="toepassen" style="background:var(--obs);color:#0d1117;font-weight:600;border:0;padding:8px 18px">Opnieuw lezen</button>
+</div>
 
 <main>
   <div id="lezer">
-    <svg id="draad"><line id="draadlijn" stroke="#ff6b8b" stroke-width="1" opacity="0"/></svg>
+    <svg id="draad"><line id="draadlijn" stroke="var(--gewricht)" stroke-width="1.6" opacity="0"/></svg>
     <svg id="markeringen">
       <defs>
         <pattern id="arcering-obs" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
@@ -141,6 +211,8 @@
           <line x1="0" y1="0" x2="0" y2="7" stroke="#b69cff" stroke-width="2" opacity=".3"/></pattern>
         <pattern id="arcering-kern" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
           <line x1="0" y1="0" x2="0" y2="7" stroke="#6cb6ff" stroke-width="2.2" opacity=".3"/></pattern>
+        <pattern id="arcering-zoek" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+          <line x1="0" y1="0" x2="0" y2="6" stroke="#ff4fd8" stroke-width="2.2" opacity=".35"/></pattern>
         <pattern id="arcering-deadline" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)">
           <line x1="0" y1="0" x2="0" y2="6" stroke="#ff6b8b" stroke-width="2" opacity=".35"/></pattern>
       </defs>
@@ -149,7 +221,12 @@
     <div id="artikel"><p class="leeg">Kies een artikel bovenaan, plak een link, of sleep een document (PDF of Word) hierheen.</p></div>
     <svg id="spin" viewBox="-60 -60 120 120" aria-hidden="true"></svg>
   </div>
+  <div id="minikaart" title="Klik om ernaartoe te gaan"><b id="minivenster"></b></div>
   <aside>
+    <div id="zoek-blok" style="display:none">
+      <h3>Gezocht</h3>
+      <ol id="lijst-zoek"></ol>
+    </div>
     <h3>Belangrijkste zinnen</h3>
     <p class="uitleg">De spin kiest de zinnen die het meest over de kern van de tekst gaan.</p>
     <ol id="lijst-kern"></ol>
@@ -175,7 +252,9 @@
     <button data-s="0.5">0,5x</button><button data-s="1" class="actief">1x</button>
     <button data-s="2">2x</button><button data-s="4">4x</button>
   </div>
+  <span id="live">KLAAR</span>
   <span id="teller"></span>
+  <select id="ganaar" aria-label="Ga naar een kopje"><option value="">Ga naar…</option></select>
   <input id="vraag" placeholder="Stel een vraag over dit artikel…">
   <button id="stel">Vraag</button>
   <span id="status"></span>
@@ -321,6 +400,36 @@ function bouwArtikel(a) {
     artikelEl.append(el);
   }
   kiesKernzinnen(a.titel);
+  markeerZoektermen();
+  vulGaNaar();
+}
+
+// ---------- Zoeken (instellingen) ----------
+let zoektermen = [];
+function markeerZoektermen() {
+  if (!zoektermen.length) return;
+  const losse = zoektermen.filter((t) => !t.includes(" "));
+  for (const z of zinnen) {
+    if (z.kop) continue;
+    const laag = z.tekst.toLowerCase();
+    const term = zoektermen.find((t) => laag.includes(t));
+    if (term) { z.soort = "zoek"; z.term = term; }
+  }
+  for (const w of woorden) {
+    const t = w.el.textContent.toLowerCase();
+    if (losse.some((l) => t.includes(l))) { w.zoek = true; w.el.classList.add("zoekwoord"); }
+  }
+}
+
+function vulGaNaar() {
+  const sel = $("ganaar");
+  sel.innerHTML = '<option value="">Ga naar…</option>';
+  artikelEl.querySelectorAll("h2:not(.titel)").forEach((h, i) => {
+    h.id = "kop-" + i;
+    const o = document.createElement("option");
+    o.value = h.id; o.textContent = h.textContent.slice(0, 60);
+    sel.append(o);
+  });
 }
 
 function voegZinToe(el, zin, isKop) {
@@ -371,8 +480,28 @@ const poten = [];
   g("circle", { cx: 2.2, cy: -9.5, r: 1.3, fill: "var(--gewricht)" });
 })();
 
+const SCHAAL = 1.5;          // de spin is 180 px groot, de tekening 120 eenheden
+let grijp = null;            // { x, y, tot }: een poot reikt naar iets wat gevonden is
+
 function zetPoten(fase) {
+  const nu = performance.now();
+  const reik = grijp && nu < grijp.tot ? grijp : null;
+  const gx = reik ? (reik.x - spinX) / SCHAAL : 0, gy = reik ? (reik.y - spinY) / SCHAAL : 0;
+  const reikKant = gx < 0 ? -1 : 1;
   for (const p of poten) {
+    if (reik && p.rij === 0 && p.kant === reikKant) {
+      // deze voorpoot strekt zich uit naar het gevonden woord
+      const hx = p.kant * 6, hy = 2;
+      const len = Math.hypot(gx - hx, gy - hy) || 1, max = 120;
+      const f = Math.min(1, max / len);
+      const vx = hx + (gx - hx) * f, vy = hy + (gy - hy) * f;
+      const mx = (hx + vx) / 2, my = (hy + vy) / 2;
+      const kx = mx - (vy - hy) / len * 16 * p.kant, ky = my + (vx - hx) / len * 16 * p.kant;
+      p.lijn.setAttribute("points", `${hx},${hy} ${kx},${ky} ${vx},${vy}`);
+      p.knie.setAttribute("cx", kx); p.knie.setAttribute("cy", ky);
+      p.voet.setAttribute("cx", vx); p.voet.setAttribute("cy", vy);
+      continue;
+    }
     const hoek = (-55 + p.rij * 36) * Math.PI / 180;           // poten naar voren en achter
     const zwaai = Math.sin(fase + (p.rij % 2 ? Math.PI : 0) + (p.kant > 0 ? Math.PI : 0)) * 0.22;
     const a = hoek + zwaai;
@@ -388,13 +517,16 @@ function zetPoten(fase) {
 // ---------- Lezen en lopen ----------
 let index = 0, snelheid = 1, gepauzeerd = false, timer = null;
 let spinX = 60, spinY = 60, doelX = 60, doelY = 60, fase = 0;
-let tel = { cijfers: 0, kern: 0, eis: 0, deadline: 0, obs: 0 }, huidigNaam = "";
+let tel = { cijfers: 0, kern: 0, eis: 0, deadline: 0, obs: 0, zoek: 0 }, huidigNaam = "", huidigTitel = "";
 
 function toonTeller() {
-  $("teller").innerHTML = `<b>${tel.cijfers}</b> cijfers · <span class="k">${tel.kern}</span> belangrijk · ` +
+  $("teller").innerHTML = (huidigTitel ? `<span class="t">${huidigTitel.replace(/[<&]/g, "").slice(0, 28)}</span> · ` : "") +
+    (zoektermen.length ? `<span class="z">${tel.zoek}</span> gezocht · ` : "") +
+    `<b>${tel.cijfers}</b> cijfers · <span class="k">${tel.kern}</span> belangrijk · ` +
     (isDocument ? `<span class="e">${tel.eis}</span> eisen · <span class="d">${tel.deadline}</span> deadlines · ` : "") +
     `<i>${tel.obs}</i> observaties`;
   $("taken-blok").style.display = isDocument ? "" : "none";
+  $("zoek-blok").style.display = zoektermen.length ? "" : "none";
 }
 toonTeller();
 
@@ -438,16 +570,20 @@ function verwerk(animeren) {
   const w = woorden[index];
   w.el.classList.add("gelezen");
   const m = animeren ? middenVan(w.el) : null;
-  if (m) { doelX = m.x; doelY = m.y - 6; }
+  if (m) { doelX = m.x + 30; doelY = m.y + 62; }  // de spin loopt onder de regel, de poot reikt omhoog
 
   let wacht = 140;
   if (w.fig) {
     w.el.classList.add("gevonden");
     tel.cijfers++;
     voegToeAanLijst("lijst-cijfers", w.el.textContent, w.el);
-    draadTot = performance.now() + 900;
+    if (m) {
+      grijp = { x: m.x, y: m.y, tot: performance.now() + 700 / snelheid + 300 };
+      if (!w.el.classList.contains("jaar")) toonPop(w.el.textContent, m);
+    }
     wacht = 600;
   }
+  if (w.zoek && m) { grijp = { x: m.x, y: m.y, tot: performance.now() + 700 / snelheid + 300 }; wacht = Math.max(wacht, 500); }
   if (w.zin.laatste === index && w.zin.soort) {
     const z = w.zin;
     z.el.classList.add(z.soort);
@@ -456,6 +592,8 @@ function verwerk(animeren) {
       voegToeAanLijst("lijst-obs", z.tekst.length > 140 ? z.tekst.slice(0, 140) + "…" : z.tekst, z.el);
     } else if (z.soort === "kern") {
       voegToeAanLijst("lijst-kern", z.tekst, z.el);
+    } else if (z.soort === "zoek") {
+      voegToeAanLijst("lijst-zoek", `“${z.term}”: ${z.tekst}`, z.el);
     } else {
       voegTaakToe(z, zinnen.indexOf(z));
     }
@@ -475,6 +613,15 @@ function verwerk(animeren) {
     lezer.scrollTo({ top: m.y - lezer.clientHeight * 0.35, behavior: "smooth" });
   }
   return wacht;
+}
+
+function toonPop(tekst, m) {
+  const el = document.createElement("div");
+  el.className = "pop";
+  el.textContent = tekst;
+  el.style.left = m.x + "px"; el.style.top = (m.y - 14) + "px";
+  lezer.append(el);
+  setTimeout(() => el.remove(), 1900);
 }
 
 function allesInEenKeer() {
@@ -499,22 +646,29 @@ function beweeg(nu) {
   const afstand = Math.hypot(dx, dy);
   if (afstand > 0.5) fase += Math.min(afstand, 30) * 0.05;
   const draai = afstand > 3 ? Math.atan2(dy, dx) * 180 / Math.PI + 90 : 0;
-  spinEl.style.transform = `translate(${spinX - 60}px, ${spinY - 60}px) rotate(${draai * 0.25}deg)`;
+  const grijpt = grijp && nu < grijp.tot;
+  spinEl.style.transform = `translate(${spinX - 90}px, ${spinY - 90}px) rotate(${grijpt ? 0 : draai * 0.25}deg)`;
   zetPoten(fase);
 
   const d = $("draadlijn");
-  if (nu < draadTot) {
+  if (grijpt) {                          // draad van de spin naar wat hij vond
     d.setAttribute("x1", spinX); d.setAttribute("y1", spinY);
-    d.setAttribute("x2", doelX); d.setAttribute("y2", lezer.scrollTop);
-    d.setAttribute("opacity", 0.6);
+    d.setAttribute("x2", grijp.x); d.setAttribute("y2", grijp.y);
+    d.setAttribute("opacity", 0.9);
+  } else if (nu < draadTot) {            // anders hangt hij aan een draadje van boven
+    d.setAttribute("x1", spinX); d.setAttribute("y1", spinY);
+    d.setAttribute("x2", spinX); d.setAttribute("y2", lezer.scrollTop);
+    d.setAttribute("opacity", 0.5);
   } else d.setAttribute("opacity", 0);
+  $("live").classList.toggle("aan", !gepauzeerd && index < woorden.length && woorden.length > 0);
+  $("live").textContent = !woorden.length ? "KLAAR" : gepauzeerd ? "PAUZE" : index < woorden.length ? "LEEST" : "KLAAR";
   requestAnimationFrame(beweeg);
 }
 requestAnimationFrame(beweeg);
 
 // ---------- Blokken om belangrijke zinnen ----------
-const KLEUR = { obs: "#5ee0c1", eis: "#b69cff", deadline: "#ff6b8b", kern: "#6cb6ff" };
-const LABEL = { obs: "OBSERVATIE", eis: "EIS", deadline: "DEADLINE", kern: "BELANGRIJK" };
+const KLEUR = { obs: "#5ee0c1", eis: "#b69cff", deadline: "#ff6b8b", kern: "#6cb6ff", zoek: "#ff4fd8" };
+const LABEL = { obs: "OBSERVATIE", eis: "EIS", deadline: "DEADLINE", kern: "BELANGRIJK", zoek: "GEZOCHT" };
 let gemarkeerd = [], laatsteLabel = -100;
 
 function maak(tag, attrs, ouder) {
@@ -548,6 +702,8 @@ function tekenVak(z, nr, animeren, maat = meetVak(z), doel = $("vakken")) {
   const links = Math.min(...alle.map((r) => r.x)) - p - 3;
   const rechts = Math.max(...alle.map((r) => r.x + r.w)) + p + 3;
   const boven = eerste.y - 3, onder = laatste.y + laatste.h + 3;
+  z.y = boven;
+  if (doel === $("vakken")) tekenStreepje(z);
   const x0 = eerste.x - p - 3, xe = laatste.x + laatste.w + p + 3;
   const y1 = boven, y2 = onder, x1 = links, x2 = rechts;
   const punten = alle.length === 1
@@ -599,18 +755,43 @@ function hertekenAlles() {
   const stapel = document.createDocumentFragment();  // …dan alles tekenen, buiten de pagina
   gemarkeerd.forEach((z, i) => { tel[z.soort] = (tel[z.soort] || 0) + 1; tekenVak(z, tel[z.soort], false, maten[i], stapel); });
   $("vakken").append(stapel);
+  tekenMinikaart();
 }
+// ---------- Minikaart rechts: waar staan de vondsten? ----------
+function tekenStreepje(z) {
+  const hoogte = lezer.scrollHeight || 1;
+  const i = document.createElement("i");
+  i.style.top = (z.y / hoogte * 100) + "%";
+  i.style.background = KLEUR[z.soort];
+  $("minikaart").append(i);
+}
+function tekenMinikaart() {
+  $("minikaart").querySelectorAll("i").forEach((e) => e.remove());
+  for (const z of gemarkeerd) if (z.y != null) tekenStreepje(z);
+  tekenMinivenster();
+}
+function tekenMinivenster() {
+  const h = lezer.scrollHeight || 1, v = $("minivenster");
+  v.style.top = (lezer.scrollTop / h * 100) + "%";
+  v.style.height = Math.max(2, lezer.clientHeight / h * 100) + "%";
+}
+lezer.addEventListener("scroll", tekenMinivenster, { passive: true });
+$("minikaart").onclick = (e) => {
+  const r = $("minikaart").getBoundingClientRect();
+  lezer.scrollTo({ top: (e.clientY - r.top) / r.height * lezer.scrollHeight - lezer.clientHeight / 2, behavior: "smooth" });
+};
+
 let hertekenTimer;
 window.addEventListener("resize", () => { clearTimeout(hertekenTimer); hertekenTimer = setTimeout(hertekenAlles, 150); });
 
 function begin() {
   clearTimeout(timer);
-  index = 0; tel = { cijfers: 0, kern: 0, eis: 0, deadline: 0, obs: 0 };
-  $("lijst-kern").innerHTML = ""; $("lijst-cijfers").innerHTML = ""; $("lijst-obs").innerHTML = ""; $("lijst-taken").innerHTML = "";
-  document.querySelectorAll(".gelezen,.gevonden,.obs,.eis,.deadline,.kern").forEach((e) =>
-    e.classList.remove("gelezen", "gevonden", "obs", "eis", "deadline", "kern"));
+  index = 0; tel = { cijfers: 0, kern: 0, eis: 0, deadline: 0, obs: 0, zoek: 0 };
+  $("lijst-zoek").innerHTML = ""; $("lijst-kern").innerHTML = ""; $("lijst-cijfers").innerHTML = ""; $("lijst-obs").innerHTML = ""; $("lijst-taken").innerHTML = "";
+  document.querySelectorAll(".gelezen,.gevonden,.obs,.eis,.deadline,.kern,.zoek").forEach((e) =>
+    e.classList.remove("gelezen", "gevonden", "obs", "eis", "deadline", "kern", "zoek"));
   toonTeller();
-  gemarkeerd = []; laatsteLabel = -100; $("vakken").innerHTML = "";
+  gemarkeerd = []; laatsteLabel = -100; $("vakken").innerHTML = ""; tekenMinikaart();
   $("status").textContent = "";
   lezer.scrollTo({ top: 0 });
   gepauzeerd = false; $("pauze").textContent = "Pauze";
@@ -648,7 +829,9 @@ async function laadArtikel(naam) {
   const r = await fetch("/api/artikel?naam=" + encodeURIComponent(naam));
   if (!r.ok) return;
   huidigNaam = naam;
-  bouwArtikel(await r.json());
+  const data = await r.json();
+  huidigTitel = data.titel;
+  bouwArtikel(data);
   $("antwoord").style.display = "none";
   begin();
 }
@@ -716,6 +899,80 @@ $("vraag").onkeydown = (e) => { if (e.key === "Enter") $("stel").click(); };
 document.addEventListener("keydown", (e) => {
   if (e.key === "/" && document.activeElement.tagName !== "INPUT") { e.preventDefault(); $("vraag").focus(); }
 });
+
+// ---------- Instellingen: zoeken, kleuren, pagina ----------
+const THEMAS = [
+  ["Cyaan + roze", "#5ff2e0", "#ff4fa3"], ["Elektrisch paars", "#b98cff", "#ff7ae0"],
+  ["Zuur limoen", "#d4ff3a", "#ff4f8b"], ["Neon oranje", "#ff9a3c", "#ffe14d"],
+  ["Kauwgom", "#ff8fd0", "#7ef3ff"], ["Noorderlicht", "#6dffb0", "#b48cff"],
+  ["Kobalt + amber", "#4f8dff", "#ffb13b"], ["Rosé goud", "#ffc8a8", "#ff7a90"],
+  ["Wit + rood", "#e8ecf1", "#ff6b8b"], ["Regenboog", "regenboog", "#ffffff"],
+];
+let thema = 0;
+
+function bewaarInstelling(k, v) { try { localStorage.setItem("spin-" + k, v); } catch {} }
+function leesInstelling(k) { try { return localStorage.getItem("spin-" + k); } catch { return null; } }
+
+function zetThema(i) {
+  thema = i;
+  const [, lijf, gewricht] = THEMAS[i];
+  const root = document.documentElement.style;
+  root.setProperty("--spin", lijf === "regenboog" ? "#ffffff" : lijf);
+  root.setProperty("--gewricht", gewricht);
+  poten.forEach((p, n) => p.lijn.setAttribute("stroke", lijf === "regenboog" ? `hsl(${n * 45},100%,65%)` : "var(--spin)"));
+  document.querySelectorAll("#kleuren button").forEach((k, n) => k.classList.toggle("actief", n === i));
+  bewaarInstelling("thema", i);
+}
+
+function miniSpin(lijf, gewricht) {
+  let poot = "";
+  for (let n = 0; n < 8; n++) {
+    const a = (n * 45 + 22) * Math.PI / 180, kleur = lijf === "regenboog" ? `hsl(${n * 45},100%,65%)` : lijf;
+    poot += `<polyline points="0,0 ${Math.cos(a) * 12},${Math.sin(a) * 12 - 4} ${Math.cos(a) * 21},${Math.sin(a) * 21 + 3}"
+      fill="none" stroke="${kleur}" stroke-width="2" stroke-linecap="round"/>
+      <circle cx="${Math.cos(a) * 21}" cy="${Math.sin(a) * 21 + 3}" r="1.8" fill="${gewricht}"/>`;
+  }
+  const kern = lijf === "regenboog" ? "#ffffff" : lijf;
+  return `<svg viewBox="-24 -24 48 48">${poot}<ellipse rx="5" ry="7" fill="#0e1013" stroke="${kern}" stroke-width="2"/></svg>`;
+}
+
+THEMAS.forEach(([naam, lijf, gewricht], i) => {
+  const k = document.createElement("button");
+  k.innerHTML = miniSpin(lijf, gewricht) + `<span>${naam}</span>`;
+  k.onclick = () => zetThema(i);
+  $("kleuren").append(k);
+});
+
+function zetPagina(p) {
+  document.documentElement.dataset.pagina = p;
+  document.querySelectorAll("#paginakeuze button").forEach((k) => k.classList.toggle("actief", k.dataset.p === p));
+  bewaarInstelling("pagina", p);
+  setTimeout(hertekenAlles, 50);
+}
+$("paginakeuze").onclick = (e) => { if (e.target.dataset.p) zetPagina(e.target.dataset.p); };
+
+$("knop-instellingen").onclick = () => $("instellingen").classList.toggle("open");
+$("zoekchips").onclick = (e) => {
+  const t = e.target.dataset.t; if (!t) return;
+  const veld = $("zoektermen");
+  if (!veld.value.split("\n").includes(t)) veld.value = (veld.value.trim() ? veld.value.trim() + "\n" : "") + t;
+};
+$("toepassen").onclick = () => {
+  zoektermen = $("zoektermen").value.split("\n").map((t) => t.trim().toLowerCase()).filter(Boolean);
+  bewaarInstelling("zoek", zoektermen.join("\n"));
+  $("instellingen").classList.remove("open");
+  if (huidigNaam) laadArtikel(huidigNaam);
+};
+$("ganaar").onchange = (e) => {
+  const h = document.getElementById(e.target.value);
+  if (h) h.scrollIntoView({ behavior: "smooth", block: "start" });
+  e.target.value = "";
+};
+
+zetThema(Number(leesInstelling("thema")) || 0);
+zetPagina(leesInstelling("pagina") || "donker");
+zoektermen = (leesInstelling("zoek") || "").split("\n").filter(Boolean);
+$("zoektermen").value = zoektermen.join("\n");
 
 laadLijst();
 </script>
