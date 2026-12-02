@@ -501,13 +501,13 @@ const GROEP = [0, 1, 0, 1, 1, 0, 1, 0];
     poten.push({ i, rx, ry, groep: GROEP[i], kant: rx < 0 ? -1 : 1,
       l1: d * 0.34, l2: d * 0.5, l3: d * 0.5,
       voet: null, stap: null, vastTot: 0,
-      lijn: svgEl("polyline", { fill: "none", stroke: "var(--spin)", "stroke-width": 3,
+      lijn: svgEl("polyline", { fill: "none", stroke: "var(--spin)", "stroke-width": 3.5,
         "stroke-linecap": "round", "stroke-linejoin": "round" }, lijfEl),
-      gewrichten: [0, 1, 2].map(() => svgEl("circle", { r: 1.6, fill: "var(--kop)", opacity: .7 }, lijfEl)) });
+      gewrichten: [0, 1, 2].map((n) => svgEl("circle", { r: n === 2 ? 3.4 : 2.8, fill: "var(--gewricht)" }, lijfEl)) });
   });
   lijfDelen = {
-    romp: svgEl("rect", { width: 14, height: 40, rx: 2, fill: "var(--bg)", stroke: "var(--spin)", "stroke-width": 2.5 }, lijfEl),
-    gewricht: svgEl("circle", { r: 3.5, fill: "var(--spin)" }, lijfEl),
+    romp: svgEl("rect", { width: 18, height: 46, rx: 3, fill: "var(--bg)", stroke: "var(--spin)", "stroke-width": 3 }, lijfEl),
+    gewricht: svgEl("circle", { r: 5, fill: "var(--spin)" }, lijfEl),
   };
 })();
 
@@ -533,14 +533,14 @@ function trekDraad(el, soort) {
     if (d < kleinst) { kleinst = d; beste = p; }
   }
   if (beste && kleinst < 420) {
-    startStap(beste, { x: m.x, y: m.y }, nu, 380 / Math.sqrt(snelheid));
+    startStap(beste, { x: m.x, y: m.y }, nu, 200 / Math.sqrt(snelheid));
     beste.vastTot = nu + 1800 / Math.sqrt(snelheid);
   }
 }
 
 function werkPotenBij(nu) {
   if (!poten[0].voet) zetVoetenNeer();
-  const duur = 420 / Math.sqrt(snelheid);
+  const duur = 190 / Math.sqrt(snelheid);
   const bezig = poten.filter((p) => p.stap);
   for (const p of poten) {
     if (p.stap) {
@@ -554,8 +554,8 @@ function werkPotenBij(nu) {
     if (nu < p.vastTot) continue;                              // houdt de vondst vast
     const rp = rustpunt(p), ver = Math.hypot(p.voet.x - rp.x, p.voet.y - rp.y);
     const terug = p.vastTot && nu >= p.vastTot;
-    if (!terug && ver < 45) continue;
-    if (!terug && (bezig.some((q) => q.groep !== p.groep) || bezig.length >= 2)) continue;
+    if (!terug && ver < 26) continue;
+    if (!terug && (bezig.some((q) => q.groep !== p.groep) || bezig.length >= 4)) continue;
     const vx = doelX - spinX, vy = doelY - spinY, v = Math.hypot(vx, vy) || 1;
     const voor = Math.min(v, 30);
     startStap(p, { x: rp.x + vx / v * voor, y: rp.y + vy / v * voor }, nu, duur);
@@ -575,18 +575,21 @@ function knik(ax, ay, bx, by, l1, l2, kant) {
 }
 
 function tekenSpinNu(nu) {
-  const jx = spinX, jy = spinY;                               // het gewricht onderaan het lijf
+  const jx = spinX, jy = spinY;                               // het bolletje onderaan in het lijf
+  const sn = Math.sin(kanteling), cs = Math.cos(kanteling);
+  const opLijf = (x, y) => ({ x: jx + x * cs - y * sn, y: jy + x * sn + y * cs });
   for (const p of poten) {
     const f = p.voet;
+    const heup = opLijf(p.kant * 8, p.ry < 0 ? -32 : 8);   // voorpoten bovenaan, achterpoten onderaan
     // eerste stuk: vanuit het gewricht schuin omhoog naar buiten
-    const r = Math.atan2(f.y - jy, f.x - jx) - p.kant * 0.55;
-    const k1 = { x: jx + Math.cos(r) * p.l1, y: jy + Math.sin(r) * p.l1 };
+    const r = Math.atan2(f.y - heup.y, f.x - heup.x) - p.kant * 0.55;
+    const k1 = { x: heup.x + Math.cos(r) * p.l1, y: heup.y + Math.sin(r) * p.l1 };
     const k2 = knik(k1.x, k1.y, f.x, f.y, p.l2, p.l3, p.kant);
-    p.lijn.setAttribute("points", [jx, jy, k1.x, k1.y, k2.x, k2.y, f.x, f.y].map((v) => v.toFixed(1)).join(" "));
+    p.lijn.setAttribute("points", [heup.x, heup.y, k1.x, k1.y, k2.x, k2.y, f.x, f.y].map((v) => v.toFixed(1)).join(" "));
     [k1, k2, f].forEach((q, n) => { p.gewrichten[n].setAttribute("cx", q.x.toFixed(1)); p.gewrichten[n].setAttribute("cy", q.y.toFixed(1)); });
   }
   const hoek = kanteling * 180 / Math.PI;
-  lijfDelen.romp.setAttribute("x", jx - 7); lijfDelen.romp.setAttribute("y", jy - 40);
+  lijfDelen.romp.setAttribute("x", jx - 9); lijfDelen.romp.setAttribute("y", jy - 36);
   lijfDelen.romp.setAttribute("transform", `rotate(${hoek.toFixed(1)} ${jx.toFixed(1)} ${jy.toFixed(1)})`);
   lijfDelen.gewricht.setAttribute("cx", jx); lijfDelen.gewricht.setAttribute("cy", jy);
 
@@ -671,7 +674,7 @@ function verwerk(animeren) {
     doelX = midden + (m.x - midden) * 0.3; doelY = m.y + 40;
   }
 
-  let wacht = 210;
+  let wacht = 150;
   if (w.zin.kop && !w.zin.getoond && m) {          // een kopje: groot label, zoals in het filmpje
     w.zin.getoond = true;
     toonPop(w.zin.tekst.replace(/^#+\s*/, ""), m, "kop");
@@ -749,8 +752,8 @@ function beweeg(nu) {
   // rustig en soepel naar het doel, met een maximale snelheid
   const dx = doelX - spinX, dy = doelY - spinY, afstand = Math.hypot(dx, dy);
   if (afstand > 0.3) {
-    const max = 0.06 * snelheid * dt;                         // pixels per frame
-    const zacht = afstand * (1 - Math.exp(-dt * 0.0025 * snelheid));
+    const max = 0.15 * snelheid * dt;                         // pixels per frame
+    const zacht = afstand * (1 - Math.exp(-dt * 0.005 * snelheid));
     const s = Math.min(zacht, max);
     spinX += dx / afstand * s; spinY += dy / afstand * s;
   }
