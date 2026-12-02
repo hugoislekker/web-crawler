@@ -66,6 +66,8 @@
     font: 700 26px ui-monospace, Consolas, monospace; color: #14161a; background: var(--gewricht);
     padding: 2px 10px; border-radius: 6px; box-shadow: 0 0 18px var(--gewricht);
     animation: opkomen 1.8s ease-out forwards; white-space: nowrap; }
+  .pop.kop { background: var(--spin); box-shadow: 0 0 22px var(--spin); font: 700 18px system-ui, sans-serif;
+    padding: 6px 14px; max-width: 420px; white-space: normal; }
   @keyframes opkomen { 0% { opacity: 0; margin-top: 8px; } 15% { opacity: 1; margin-top: 0; }
     75% { opacity: 1; } 100% { opacity: 0; margin-top: -14px; } }
   /* Belangrijke zinnen krijgen een gearceerd blok (zie #markeringen). */
@@ -478,8 +480,10 @@ function voegZinToe(el, zin, isKop) {
 }
 
 // ---------- De spin tekenen ----------
-// Een grote, dunne spin (zoals een hooiwagen) die rustig over de tekst glijdt.
-// Vanuit zijn kop schiet hij lange rechte draden naar alles wat belangrijk is.
+// Zoals in het filmpje: een smal rechthoekig lijf, acht lange poten van drie
+// stukken die vanuit één gewricht onderaan het lijf komen. De voeten staan op
+// de tekst en stappen rustig mee. Bij een vondst strekt een poot zich lang en
+// recht uit naar dat woord, en loopt er een dunne draad vanuit het lijf naartoe.
 const NS = "http://www.w3.org/2000/svg";
 const poten = [];
 const svgEl = (tag, attrs, ouder) => { const e = document.createElementNS(NS, tag);
@@ -487,74 +491,118 @@ const svgEl = (tag, attrs, ouder) => { const e = document.createElementNS(NS, ta
 const dradenEl = svgEl("g", { class: "draden" }, spinEl);
 const lijfEl = svgEl("g", { class: "lijf" }, spinEl);
 let lijfDelen;
-// richting (graden, 0 = rechts, 90 = omlaag), lengte en hoogte van de heup op het lijf
-const HOUDING = [[-122, 165, -8], [-162, 135, -4], [160, 130, 0], [112, 170, 4],
-                 [-58, 165, -8], [-18, 135, -4], [20, 130, 0], [68, 170, 4]];
+// rustplek van elke voet ten opzichte van het gewricht (x, y in pixels)
+const RUST = [[-105, -125], [-160, -35], [-150, 75], [-85, 160],
+              [105, -125], [160, -35], [150, 75], [85, 160]];
+const GROEP = [0, 1, 0, 1, 1, 0, 1, 0];
 (function tekenSpin() {
-  HOUDING.forEach(([hoek, lengte, heup], i) => poten.push({
-    i, hoek: hoek * Math.PI / 180, lengte, heup, groep: [0, 1, 0, 1, 1, 0, 1, 0][i],
-    lijn: svgEl("polyline", { fill: "none", stroke: "var(--spin)", "stroke-width": 1.8,
-      "stroke-linecap": "round", "stroke-linejoin": "round" }, lijfEl),
-    punt: svgEl("circle", { r: 2, fill: "var(--gewricht)" }, lijfEl) }));
+  RUST.forEach(([rx, ry], i) => {
+    const d = Math.hypot(rx, ry);
+    poten.push({ i, rx, ry, groep: GROEP[i], kant: rx < 0 ? -1 : 1,
+      l1: d * 0.34, l2: d * 0.5, l3: d * 0.5,
+      voet: null, stap: null, vastTot: 0,
+      lijn: svgEl("polyline", { fill: "none", stroke: "var(--spin)", "stroke-width": 3,
+        "stroke-linecap": "round", "stroke-linejoin": "round" }, lijfEl),
+      gewrichten: [0, 1, 2].map(() => svgEl("circle", { r: 1.6, fill: "var(--kop)", opacity: .7 }, lijfEl)) });
+  });
   lijfDelen = {
-    ruggengraat: svgEl("line", { stroke: "var(--spin)", "stroke-width": 2.4, "stroke-linecap": "round" }, lijfEl),
-    achter: svgEl("ellipse", { rx: 4.5, ry: 8, fill: "var(--bg)", stroke: "var(--spin)", "stroke-width": 1.8 }, lijfEl),
-    kop: svgEl("circle", { r: 4, fill: "var(--bg)", stroke: "var(--spin)", "stroke-width": 1.8 }, lijfEl),
-    oog: svgEl("circle", { r: 1.6, fill: "var(--gewricht)" }, lijfEl),
+    romp: svgEl("rect", { width: 14, height: 40, rx: 2, fill: "var(--bg)", stroke: "var(--spin)", "stroke-width": 2.5 }, lijfEl),
+    gewricht: svgEl("circle", { r: 3.5, fill: "var(--spin)" }, lijfEl),
   };
 })();
 
-let draden = [];     // { el, x, y, t0, tot, kleur }: draden van de kop naar vondsten
-let loopfase = 0, kanteling = 0;
-function zetVoetenNeer() { loopfase = 0; }
+let draden = [];       // dunne draden van het lijf naar vondsten
+let kanteling = 0;
+
+function rustpunt(p) { return { x: spinX + p.rx, y: spinY + p.ry }; }
+function zetVoetenNeer() { for (const p of poten) { p.voet = rustpunt(p); p.stap = null; p.vastTot = 0; } }
+
+function startStap(p, doel, nu, duur) { p.stap = { van: { ...p.voet }, naar: doel, t0: nu, duur }; }
 
 function trekDraad(el, soort) {
   const m = middenVan(el), nu = performance.now();
-  const kleur = soort === "roze" ? "var(--gewricht)" : "var(--spin)";
-  draden.push({ x: m.x, y: m.y, t0: nu, tot: nu + 4200 / Math.sqrt(snelheid), kleur });
-  if (draden.length > 7) draden.shift();
+  draden.push({ x: m.x, y: m.y, t0: nu, tot: nu + 3800 / Math.sqrt(snelheid),
+                kleur: soort === "roze" ? "var(--gewricht)" : "var(--spin)" });
+  if (draden.length > 6) draden.shift();
+  // de dichtstbijzijnde poot reikt ernaartoe (hoogstens twee tegelijk)
+  if (poten.filter((p) => nu < p.vastTot).length >= 2) return;
+  let beste = null, kleinst = Infinity;
+  for (const p of poten) {
+    if (nu < p.vastTot) continue;
+    const rp = rustpunt(p), d = Math.hypot(rp.x - m.x, rp.y - m.y);
+    if (d < kleinst) { kleinst = d; beste = p; }
+  }
+  if (beste && kleinst < 420) {
+    startStap(beste, { x: m.x, y: m.y }, nu, 380 / Math.sqrt(snelheid));
+    beste.vastTot = nu + 1800 / Math.sqrt(snelheid);
+  }
+}
+
+function werkPotenBij(nu) {
+  if (!poten[0].voet) zetVoetenNeer();
+  const duur = 420 / Math.sqrt(snelheid);
+  const bezig = poten.filter((p) => p.stap);
+  for (const p of poten) {
+    if (p.stap) {
+      const t = Math.min(1, (nu - p.stap.t0) / p.stap.duur);
+      const e = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+      p.voet = { x: p.stap.van.x + (p.stap.naar.x - p.stap.van.x) * e,
+                 y: p.stap.van.y + (p.stap.naar.y - p.stap.van.y) * e - Math.sin(Math.PI * t) * 10 };
+      if (t >= 1) p.stap = null;
+      continue;
+    }
+    if (nu < p.vastTot) continue;                              // houdt de vondst vast
+    const rp = rustpunt(p), ver = Math.hypot(p.voet.x - rp.x, p.voet.y - rp.y);
+    const terug = p.vastTot && nu >= p.vastTot;
+    if (!terug && ver < 45) continue;
+    if (!terug && (bezig.some((q) => q.groep !== p.groep) || bezig.length >= 2)) continue;
+    const vx = doelX - spinX, vy = doelY - spinY, v = Math.hypot(vx, vy) || 1;
+    const voor = Math.min(v, 30);
+    startStap(p, { x: rp.x + vx / v * voor, y: rp.y + vy / v * voor }, nu, duur);
+    p.vastTot = 0;
+    bezig.push(p);
+  }
+}
+
+// twee stukken poot tussen a en b, met de knik naar buiten
+function knik(ax, ay, bx, by, l1, l2, kant) {
+  const dx = bx - ax, dy = by - ay, d = Math.hypot(dx, dy) || 1;
+  if (d >= l1 + l2) return { x: ax + dx * l1 / (l1 + l2), y: ay + dy * l1 / (l1 + l2) };  // helemaal gestrekt
+  const a = (l1 * l1 - l2 * l2 + d * d) / (2 * d), h = Math.sqrt(Math.max(0, l1 * l1 - a * a));
+  let nx = -dy / d, ny = dx / d;
+  if (nx * kant - ny * 0.6 < 0) { nx = -nx; ny = -ny; }     // knik omhoog en naar buiten
+  return { x: ax + dx * a / d + nx * h, y: ay + dy * a / d + ny * h };
 }
 
 function tekenSpinNu(nu) {
-  const kop = { x: spinX + Math.sin(kanteling) * 16, y: spinY - 16 };
+  const jx = spinX, jy = spinY;                               // het gewricht onderaan het lijf
   for (const p of poten) {
-    const hx = spinX, hy = spinY + p.heup;
-    // poten bewegen zacht mee met het lopen, om de beurt (groep 0 en 1)
-    const zwaai = Math.sin(loopfase + (p.groep ? Math.PI : 0));
-    const adem = Math.sin(nu / 900 + p.i) * 1.5;
-    const a = p.hoek + zwaai * 0.07 + kanteling * 0.4;
-    const fx = hx + Math.cos(a) * p.lengte + adem;
-    const fy = hy + Math.sin(a) * p.lengte * 0.85 - Math.max(0, zwaai) * 6;
-    const dx = fx - hx, dy = fy - hy, d = Math.hypot(dx, dy) || 1;
-    const deel = p.lengte * 0.6, h = d < 2 * deel ? Math.sqrt(deel * deel - (d / 2) ** 2) : 0;
-    let nx = -dy / d, ny = dx / d;
-    const kant = Math.cos(p.hoek) < 0 ? -1 : 1;           // knie omhoog en naar buiten
-    if (nx * kant * 0.5 - ny * 0.85 < 0) { nx = -nx; ny = -ny; }
-    const kx = hx + dx / 2 + nx * h, ky = hy + dy / 2 + ny * h;
-    p.lijn.setAttribute("points", `${hx.toFixed(1)},${hy.toFixed(1)} ${kx.toFixed(1)},${ky.toFixed(1)} ${fx.toFixed(1)},${fy.toFixed(1)}`);
-    p.punt.setAttribute("cx", fx.toFixed(1)); p.punt.setAttribute("cy", fy.toFixed(1));
+    const f = p.voet;
+    // eerste stuk: vanuit het gewricht schuin omhoog naar buiten
+    const r = Math.atan2(f.y - jy, f.x - jx) - p.kant * 0.55;
+    const k1 = { x: jx + Math.cos(r) * p.l1, y: jy + Math.sin(r) * p.l1 };
+    const k2 = knik(k1.x, k1.y, f.x, f.y, p.l2, p.l3, p.kant);
+    p.lijn.setAttribute("points", [jx, jy, k1.x, k1.y, k2.x, k2.y, f.x, f.y].map((v) => v.toFixed(1)).join(" "));
+    [k1, k2, f].forEach((q, n) => { p.gewrichten[n].setAttribute("cx", q.x.toFixed(1)); p.gewrichten[n].setAttribute("cy", q.y.toFixed(1)); });
   }
-  const L = lijfDelen;
-  L.ruggengraat.setAttribute("x1", kop.x); L.ruggengraat.setAttribute("y1", kop.y);
-  L.ruggengraat.setAttribute("x2", spinX - Math.sin(kanteling) * 10); L.ruggengraat.setAttribute("y2", spinY + 12);
-  L.achter.setAttribute("cx", spinX - Math.sin(kanteling) * 12); L.achter.setAttribute("cy", spinY + 18);
-  L.kop.setAttribute("cx", kop.x); L.kop.setAttribute("cy", kop.y);
-  L.oog.setAttribute("cx", kop.x); L.oog.setAttribute("cy", kop.y - 0.5);
+  const hoek = kanteling * 180 / Math.PI;
+  lijfDelen.romp.setAttribute("x", jx - 7); lijfDelen.romp.setAttribute("y", jy - 40);
+  lijfDelen.romp.setAttribute("transform", `rotate(${hoek.toFixed(1)} ${jx.toFixed(1)} ${jy.toFixed(1)})`);
+  lijfDelen.gewricht.setAttribute("cx", jx); lijfDelen.gewricht.setAttribute("cy", jy);
 
-  // draden van de kop naar de vondsten: ze schieten uit en vervagen daarna
   draden = draden.filter((d) => d.tot > nu);
   while (dradenEl.childNodes.length < draden.length * 2) {
-    svgEl("line", { "stroke-width": 2.2 }, dradenEl);
+    svgEl("line", { "stroke-width": 1.6 }, dradenEl);
     svgEl("rect", { width: 9, height: 9, fill: "none", "stroke-width": 2 }, dradenEl);
   }
   const delen = [...dradenEl.childNodes];
   for (let i = 0; i < delen.length; i += 2) {
     const d = draden[i / 2], lijn = delen[i], blok = delen[i + 1];
     if (!d) { lijn.setAttribute("opacity", 0); blok.setAttribute("opacity", 0); continue; }
-    const uit = Math.min(1, (nu - d.t0) / 260);                // eerst uitschieten
-    const ex = kop.x + (d.x - kop.x) * uit, ey = kop.y + (d.y - kop.y) * uit;
-    const zicht = Math.min(0.95, (d.tot - nu) / 900);
-    lijn.setAttribute("x1", kop.x); lijn.setAttribute("y1", kop.y);
+    const uit = Math.min(1, (nu - d.t0) / 300);
+    const ex = jx + (d.x - jx) * uit, ey = jy + (d.y - jy) * uit;
+    const zicht = Math.min(0.9, (d.tot - nu) / 900);
+    lijn.setAttribute("x1", jx); lijn.setAttribute("y1", jy);
     lijn.setAttribute("x2", ex); lijn.setAttribute("y2", ey);
     lijn.setAttribute("stroke", d.kleur); lijn.setAttribute("opacity", zicht);
     blok.setAttribute("x", ex - 4.5); blok.setAttribute("y", ey - 4.5);
@@ -620,10 +668,15 @@ function verwerk(animeren) {
   if (m) {
     // het lijf loopt rustig mee: niet elk woord heen en weer, maar half naar het midden van de tekst
     const midden = artikelEl.offsetLeft + artikelEl.offsetWidth / 2;
-    doelX = midden + (m.x - midden) * 0.35; doelY = m.y + 70;
+    doelX = midden + (m.x - midden) * 0.3; doelY = m.y + 40;
   }
 
   let wacht = 210;
+  if (w.zin.kop && !w.zin.getoond && m) {          // een kopje: groot label, zoals in het filmpje
+    w.zin.getoond = true;
+    toonPop(w.zin.tekst.replace(/^#+\s*/, ""), m, "kop");
+    wacht = 700;
+  }
   if (w.fig) {
     w.el.classList.add("gevonden");
     tel.cijfers++;
@@ -666,9 +719,9 @@ function verwerk(animeren) {
   return wacht;
 }
 
-function toonPop(tekst, m) {
+function toonPop(tekst, m, soort = "") {
   const el = document.createElement("div");
-  el.className = "pop";
+  el.className = "pop " + soort;
   el.textContent = tekst;
   el.style.left = m.x + "px"; el.style.top = (m.y - 14) + "px";
   lezer.append(el);
@@ -696,14 +749,14 @@ function beweeg(nu) {
   // rustig en soepel naar het doel, met een maximale snelheid
   const dx = doelX - spinX, dy = doelY - spinY, afstand = Math.hypot(dx, dy);
   if (afstand > 0.3) {
-    const max = 0.1 * snelheid * dt;                         // pixels per frame
+    const max = 0.06 * snelheid * dt;                         // pixels per frame
     const zacht = afstand * (1 - Math.exp(-dt * 0.0025 * snelheid));
     const s = Math.min(zacht, max);
     spinX += dx / afstand * s; spinY += dy / afstand * s;
   }
   // lopen: de poten zwaaien mee met de afgelegde weg, het lijf helt licht over
-  loopfase += Math.min(afstand, 40) * 0.004 * dt / 16;
-  kanteling += ((Math.max(-1, Math.min(1, dx / 120)) * 0.25) - kanteling) * 0.05;
+  kanteling += ((Math.max(-1, Math.min(1, dx / 150)) * 0.2) - kanteling) * 0.04;
+  werkPotenBij(nu);
   tekenSpinNu(nu);
   $("live").classList.toggle("aan", !gepauzeerd && index < woorden.length && woorden.length > 0);
   $("live").textContent = !woorden.length ? "KLAAR" : gepauzeerd ? "PAUZE" : index < woorden.length ? "LEEST" : "KLAAR";
@@ -839,7 +892,7 @@ function begin() {
   gemarkeerd = []; laatsteLabel = -100; $("vakken").innerHTML = ""; tekenMinikaart();
   $("status").textContent = "";
   lezer.scrollTo({ top: 0 });
-  draden = [];
+  draden = []; zinnen.forEach((z) => (z.getoond = false));
   spinX = doelX = artikelEl.offsetLeft + artikelEl.offsetWidth / 2; spinY = doelY = 140; zetVoetenNeer();
   gepauzeerd = false; $("pauze").textContent = "Pauze";
   timer = setTimeout(stap, 400);
