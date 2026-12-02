@@ -281,10 +281,12 @@ function kiesKernzinnen(titel) {
 const LINK = /\[([^\]]*)\]\((?:[^()\s]|\([^()]*\))*(?:\s+"(?:[^"\\]|\\.)*")?\)/g;
 
 function schoon(md) {
-  return md.replace(/\[\[\d+\]\]\((?:[^()\s]|\([^()]*\))*(?:\s+"(?:[^"\\]|\\.)*")?\)/g, "")  // bronnummers [[12]](…)
+  return md.replace(/\[\[[^\]]+\]\]\((?:[^()\s]|\([^()]*\))*(?:\s+"(?:[^"\\]|\\.)*")?\)/g, "")  // bronnummers [[12]](…)
            .replace(/\[\d+\]/g, "")                                    // bronnummers [12]
            .replace(/!\[[^\]]*\]\((?:[^()\s]|\([^()]*\))*(?:\s+"(?:[^"\\]|\\.)*")?\)/g, "")  // plaatjes
            .replace(LINK, "$1")
+           .replace(/\(\s*https?:\/\/\S*\s+([^"()]*?)\s*"[^"]*"\s*\)/g, "$1")  // kapotte links met spaties
+           .replace(/\(\s*https?:\/\/[^\s()]*\s*\)/g, "")
            .replace(/\\([()[\]])/g, "$1")
            .replace(/[*_`]+/g, "")
            .replace(/<[^>]+>/g, "");
@@ -525,15 +527,16 @@ function maak(tag, attrs, ouder) {
 // Eerst alles opmeten, dan pas tekenen: anders moet de browser steeds opnieuw rekenen.
 function meetVak(z) {
   return { l: lezer.getBoundingClientRect(), a: artikelEl.getBoundingClientRect(),
+           sx: lezer.scrollLeft, sy: lezer.scrollTop, cw: lezer.clientWidth,
            regels: [...z.el.getClientRects()].filter((r) => r.width > 2) };
 }
 
-function tekenVak(z, nr, animeren, maat = meetVak(z)) {
-  const { l, a, regels } = maat;
+function tekenVak(z, nr, animeren, maat = meetVak(z), doel = $("vakken")) {
+  const { l, a, regels, sx, sy, cw } = maat;
   if (!regels.length) return;
-  const pos = (r) => ({ x: r.left - l.left + lezer.scrollLeft, y: r.top - l.top + lezer.scrollTop,
+  const pos = (r) => ({ x: r.left - l.left + sx, y: r.top - l.top + sy,
                         w: r.width, h: r.height });
-  const kleur = KLEUR[z.soort], g = maak("g", {}, $("vakken"));
+  const kleur = KLEUR[z.soort], g = maak("g", {}, doel);
   const p = 3;
   // arcering per regel
   for (const r of regels.map(pos)) {
@@ -562,8 +565,8 @@ function tekenVak(z, nr, animeren, maat = meetVak(z)) {
   }
   // lijntje naar een label in de kantlijn (of erboven als er geen ruimte is)
   const tekst = `${LABEL[z.soort]} ${nr}`, breedte = tekst.length * 6.6 + 14;
-  const kantlijn = a.right - l.left + lezer.scrollLeft + 14;
-  const ruimte = lezer.clientWidth + lezer.scrollLeft - kantlijn;
+  const kantlijn = a.right - l.left + sx + 14;
+  const ruimte = cw + sx - kantlijn;
   let lx, ly;
   if (ruimte > breedte + 8) {
     const midden = (boven + (alle.length === 1 ? onder : eerste.y + eerste.h + 3)) / 2;
@@ -592,8 +595,10 @@ function hertekenAlles() {
   laatsteLabel = -100;
   maatMarkeringen();
   const tel = {};
-  const maten = gemarkeerd.map(meetVak);
-  gemarkeerd.forEach((z, i) => { tel[z.soort] = (tel[z.soort] || 0) + 1; tekenVak(z, tel[z.soort], false, maten[i]); });
+  const maten = gemarkeerd.map(meetVak);          // eerst alles meten…
+  const stapel = document.createDocumentFragment();  // …dan alles tekenen, buiten de pagina
+  gemarkeerd.forEach((z, i) => { tel[z.soort] = (tel[z.soort] || 0) + 1; tekenVak(z, tel[z.soort], false, maten[i], stapel); });
+  $("vakken").append(stapel);
 }
 let hertekenTimer;
 window.addEventListener("resize", () => { clearTimeout(hertekenTimer); hertekenTimer = setTimeout(hertekenAlles, 150); });
