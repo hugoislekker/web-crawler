@@ -13,7 +13,7 @@ from datetime import datetime
 from pathlib import Path
 
 from crawl4ai import AsyncWebCrawler, BrowserConfig, CacheMode, CrawlerRunConfig
-from crawl4ai.content_filter_strategy import PruningContentFilter
+from crawl4ai.content_filter_strategy import PruningContentFilterLXML
 from crawl4ai.markdown_generation_strategy import DefaultMarkdownGenerator
 
 RESULTATEN = Path(__file__).parent / "resultaten"
@@ -26,13 +26,28 @@ def bestandsnaam(url: str) -> str:
     return naam[:80] or "artikel"
 
 
+def zonder_menuregels(tekst: str, min_woorden: int = 15) -> str:
+    """Haal de korte menuregels boven het artikel weg.
+
+    Alles vóór de eerste echte alinea (een regel met minstens `min_woorden`
+    woorden) verdwijnt, zoals "Naar inhoud springen" of "Uit Wikipedia".
+    Links tellen daarbij alleen met hun zichtbare tekst.
+    """
+    regels = tekst.splitlines()
+    for i, regel in enumerate(regels):
+        leesbaar = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", regel)
+        if len(leesbaar.split()) >= min_woorden:
+            return "\n".join(regels[i:])
+    return tekst  # geen lange alinea gevonden: laat alles staan
+
+
 async def haal_op(url: str) -> Path:
     browser = BrowserConfig(headless=True)
     run = CrawlerRunConfig(
         cache_mode=CacheMode.BYPASS,
         # Haal menu's, advertenties en andere rommel weg, houd de hoofdtekst over.
         markdown_generator=DefaultMarkdownGenerator(
-            content_filter=PruningContentFilter(threshold=0.45)
+            content_filter=PruningContentFilterLXML(threshold=0.45)
         ),
         excluded_tags=["nav", "footer", "header", "aside", "form"],
         check_robots_txt=True,  # respecteer de regels van de website
@@ -45,6 +60,7 @@ async def haal_op(url: str) -> Path:
         raise RuntimeError(f"Ophalen mislukt: {resultaat.error_message}")
 
     tekst = resultaat.markdown.fit_markdown or resultaat.markdown.raw_markdown
+    tekst = zonder_menuregels(tekst)
     titel = (resultaat.metadata or {}).get("title") or url
 
     RESULTATEN.mkdir(exist_ok=True)

@@ -8,7 +8,7 @@ Met een link wordt het artikel eerst opgehaald. De samenvatting komt in
 'resultaten/' naast het artikel, met '.samenvatting.md' aan het eind.
 
 Ander model gebruiken:
-    python samenvatten.py <link> --model qwen3:4b
+    python samenvatten.py <link> --model qwen3:1.7b
 """
 
 import argparse
@@ -20,7 +20,7 @@ import urllib.request
 from pathlib import Path
 
 OLLAMA_URL = "http://localhost:11434/api/chat"
-STANDAARD_MODEL = "gemma3:4b"
+STANDAARD_MODEL = "gemma3:1b"  # klein genoeg voor 8 GB werkgeheugen
 WOORDEN_PER_STUK = 1500  # lange artikelen worden in stukken samengevat
 
 STUK_OPDRACHT = """Je helpt een scholier die een verslag moet schrijven.
@@ -46,18 +46,35 @@ De belangrijkste begrippen met een korte uitleg.
 ## Vragen om over na te denken
 3 vragen die helpen bij het schrijven van een verslag.
 
-Gebruik alleen informatie uit de punten hieronder. Verzin niets.
+Regels:
+- Begin direct met "## Samenvatting". Geen inleiding en geen afsluiting zoals "Ik hoop dat dit helpt".
+- Noem elk punt maar één keer. Herhaal niets.
+- Gebruik alleen informatie uit de punten hieronder. Verzin niets.
 
 {punten}"""
 
 
-def vraag_ollama(model: str, opdracht: str) -> str:
+SYSTEEM = (
+    "Je bent een nauwkeurige samenvatter. Je schrijft kort en zakelijk in het Nederlands, "
+    "volgt de gevraagde opzet precies, herhaalt niets en voegt geen eigen kennis toe."
+)
+
+
+def vraag_ollama(model: str, opdracht: str, max_tokens: int = 700) -> str:
     data = json.dumps(
         {
             "model": model,
-            "messages": [{"role": "user", "content": opdracht}],
+            "messages": [
+                {"role": "system", "content": SYSTEEM},
+                {"role": "user", "content": opdracht},
+            ],
             "stream": False,
-            "options": {"num_ctx": 8192, "temperature": 0.3},
+            "options": {
+                "num_ctx": 8192,
+                "temperature": 0.2,
+                "repeat_penalty": 1.2,  # tegen het steeds herhalen van dezelfde zinnen
+                "num_predict": max_tokens,  # maximale lengte van het antwoord
+            },
         }
     ).encode()
     verzoek = urllib.request.Request(
@@ -106,7 +123,9 @@ def vat_samen(pad: Path, model: str) -> Path:
         )
 
     print("  Eindsamenvatting schrijven...")
-    eind = vraag_ollama(model, EIND_OPDRACHT.format(titel=titel, punten="\n\n".join(punten)))
+    eind = vraag_ollama(
+        model, EIND_OPDRACHT.format(titel=titel, punten="\n\n".join(punten)), max_tokens=900
+    )
 
     uit = pad.with_name(pad.stem + ".samenvatting.md")
     uit.write_text(
