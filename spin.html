@@ -170,6 +170,7 @@
 <footer>
   <button id="pauze">Pauze</button>
   <button id="opnieuw" title="Opnieuw beginnen">↺</button>
+  <button id="alles" title="Sla het lopen over en laat meteen alles zien">⏭ Alles</button>
   <div class="groep" id="snelheden">
     <button data-s="0.5">0,5x</button><button data-s="1" class="actief">1x</button>
     <button data-s="2">2x</button><button data-s="4">4x</button>
@@ -207,6 +208,9 @@ const DATUMACHTIG = new RegExp("(" + MAANDEN + "|\\d{1,2}[-/]\\d{1,2}|week\\s\\d
 const DEADLINE = /\b(deadline|uiterlijk|uiterste|inlever\w*|ingeleverd|lever\w*|insturen|uploaden|presente\w*|toets\w*)\b/i;
 const EIS = /\b(moet|moeten|verplicht\w*|minimaal|maximaal|minstens|ten ?minste|niet meer dan|zorg (ervoor|dat)|vereist\w*|eis(en)?|criteri\w*|beoordeel\w*|beoordeling|let op|bevat|bestaat uit|inlever\w*|lever\w*|mag niet|mogen niet|weging|telt mee|punten)\b/i;
 
+// Menu- en categorieregels van websites (geen echte tekst).
+const ROMMEL = /[|·]|\b(Categorie\w*|Uitklappen|Inklappen|Overgenomen van|Bewerken|Brontekst|Zoeken|talen|Onderwerp toevoegen|ISBN|Geraadpleegd|Gearchiveerd|Wikidata|Navigatie|Cookie\w*)\b/i;
+
 let isDocument = false;  // eisen en deadlines alleen bij eigen documenten, zoals een PO
 
 function soortZin(zin, info) {
@@ -235,7 +239,10 @@ function inhoudswoorden(tekst) {
 }
 
 function kiesKernzinnen(titel) {
-  const kandidaten = zinnen.filter((z) => !z.kop && z.tekst.split(" ").length >= 6);
+  const kandidaten = zinnen.filter((z) => {
+    const n = z.tekst.split(" ").length;
+    return !z.kop && n >= 6 && n <= 80 && /[.!?]["')]?$/.test(z.tekst) && !ROMMEL.test(z.tekst);
+  });
   if (kandidaten.length < 4) return;
   const freq = new Map();
   for (const z of kandidaten) for (const w of new Set(inhoudswoorden(z.tekst))) freq.set(w, (freq.get(w) || 0) + 1);
@@ -253,10 +260,11 @@ function kiesKernzinnen(titel) {
     if (DEFINITIE.test(z.tekst)) score += 0.5;
     if (z.cijfers) score += 0.2;
     if (n < 9) score -= 0.4;
-    if (n > 45) score -= 0.4;
+    if (n > 40) score -= 0.4 + (n - 40) * 0.03;
     z.score = score;
   }
-  const aantal = Math.max(3, Math.min(30, Math.round(kandidaten.length * 0.25)));
+  // ongeveer een kwart, maar bij hele lange teksten niet meer dan 60
+  const aantal = Math.max(3, Math.min(60, Math.round(kandidaten.length * 0.25)));
   const perAlinea = new Map();
   let gekozen = 0;
   for (const z of [...kandidaten].sort((a, b) => b.score - a.score)) {
@@ -287,9 +295,11 @@ function bouwArtikel(a) {
   artikelEl.append(h, b);
 
   let alinea = 0;
-  for (const blok of a.tekst.split(/\n\s*\n|\n(?=#)/)) {
+  for (const blok of a.tekst.split(/\n+/)) {   // elke regel is een alinea, kopje of lijstpunt
     let tekst = schoon(blok).replace(/\s+/g, " ").trim();
     if (!tekst || /^[-|: ]+$/.test(tekst)) continue;
+    if ((tekst.match(/\|/g) || []).length >= 3) continue;  // tabellen (zoals een infobox) overslaan
+    if (!/^#/.test(tekst) && !/[.!?:]["')]?$/.test(tekst) && ROMMEL.test(tekst)) continue;  // menuregels
     const isKop = /^#+\s/.test(tekst);
     tekst = tekst.replace(/^#+\s*/, "").replace(/^[-*]\s+/, "• ");
     const el = document.createElement(isKop ? "h2" : "p");
@@ -411,10 +421,16 @@ function stap() {
     if (index >= woorden.length && woorden.length) $("status").textContent = "Klaar met lezen.";
     return;
   }
+  const wacht = verwerk(true);
+  timer = setTimeout(stap, wacht / snelheid);
+}
+
+// Verwerk één woord. Met animeren=false gaat het in één keer (knop "Alles").
+function verwerk(animeren) {
   const w = woorden[index];
   w.el.classList.add("gelezen");
-  const m = middenVan(w.el);
-  doelX = m.x; doelY = m.y - 6;
+  const m = animeren ? middenVan(w.el) : null;
+  if (m) { doelX = m.x; doelY = m.y - 6; }
 
   let wacht = 140;
   if (w.fig) {
@@ -437,10 +453,12 @@ function stap() {
     }
     gemarkeerd.push(z);
     maatMarkeringen();
-    tekenVak(z, tel[z.soort], true);
+    tekenVak(z, tel[z.soort], animeren);
     draadTot = performance.now() + 900;
     wacht = Math.max(wacht, z.soort === "obs" ? 700 : 900);
   }
+  index++;
+  if (!animeren) return 0;
   toonTeller();
 
   // spin in beeld houden
@@ -448,8 +466,14 @@ function stap() {
   if (zichtbaar > lezer.clientHeight * 0.65 || zichtbaar < 40) {
     lezer.scrollTo({ top: m.y - lezer.clientHeight * 0.35, behavior: "smooth" });
   }
-  index++;
-  timer = setTimeout(stap, wacht / snelheid);
+  return wacht;
+}
+
+function allesInEenKeer() {
+  clearTimeout(timer);
+  while (index < woorden.length) verwerk(false);
+  toonTeller();
+  $("status").textContent = "Klaar met lezen.";
 }
 
 function voegToeAanLijst(id, tekst, el) {
@@ -582,6 +606,7 @@ $("pauze").onclick = () => {
   if (!gepauzeerd) stap();
 };
 $("opnieuw").onclick = begin;
+$("alles").onclick = allesInEenKeer;
 $("snelheden").onclick = (e) => {
   const s = e.target.dataset.s; if (!s) return;
   snelheid = Number(s);

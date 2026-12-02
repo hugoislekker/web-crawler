@@ -58,7 +58,7 @@ Je browser opent op http://localhost:8000. Kies een artikel of plak een link. De
 - **cijfers** (oranje); jaartallen krijgen alleen een lijntje, zodat ze niet alles overheersen;
 - **observaties** (groen): zinnen met echte cijfers die iets laten zien, zoals een stijging of daling.
 
-Hoe kiest de spin? Een zin scoort hoog als hij woorden bevat die vaak in de tekst terugkomen, aan het begin van een alinea staat, over de titel gaat, of woorden bevat als "belangrijkste", "daardoor" of "is een". Ongeveer een kwart van de zinnen wordt gemarkeerd, verspreid over de tekst. Je kunt de snelheid kiezen en een vraag stellen over het artikel (via gemma). Stoppen met Ctrl + C.
+Hoe kiest de spin? Een zin scoort hoog als hij woorden bevat die vaak in de tekst terugkomen, aan het begin van een alinea staat, over de titel gaat, of woorden bevat als "belangrijkste", "daardoor" of "is een". Ongeveer een kwart van de zinnen wordt gemarkeerd (bij hele lange teksten maximaal 60), verspreid over de tekst. Menuregels, tabellen en categorieën slaat hij over. Met de knop **⏭ Alles** zie je meteen het resultaat, zonder dat de spin het hele artikel hoeft af te lopen. Je kunt de snelheid kiezen en een vraag stellen over het artikel (via gemma). Stoppen met Ctrl + C.
 
 ## Documenten lezen (bijvoorbeeld een PO)
 
