@@ -41,9 +41,8 @@ def zonder_menuregels(tekst: str, min_woorden: int = 15) -> str:
     return tekst  # geen lange alinea gevonden: laat alles staan
 
 
-async def haal_op(url: str) -> Path:
-    browser = BrowserConfig(headless=True)
-    run = CrawlerRunConfig(
+def maak_config() -> CrawlerRunConfig:
+    return CrawlerRunConfig(
         cache_mode=CacheMode.BYPASS,
         # Haal menu's, advertenties en andere rommel weg, houd de hoofdtekst over.
         markdown_generator=DefaultMarkdownGenerator(
@@ -53,12 +52,9 @@ async def haal_op(url: str) -> Path:
         check_robots_txt=True,  # respecteer de regels van de website
     )
 
-    async with AsyncWebCrawler(config=browser) as crawler:
-        resultaat = await crawler.arun(url=url, config=run)
 
-    if not resultaat.success:
-        raise RuntimeError(f"Ophalen mislukt: {resultaat.error_message}")
-
+def bewaar(url: str, resultaat) -> Path:
+    """Sla een opgehaalde pagina op als .md-bestand in 'resultaten/'."""
     tekst = resultaat.markdown.fit_markdown or resultaat.markdown.raw_markdown
     tekst = zonder_menuregels(tekst)
     titel = (resultaat.metadata or {}).get("title") or url
@@ -69,10 +65,20 @@ async def haal_op(url: str) -> Path:
         f"# {titel}\n\nBron: {url}\nOpgehaald: {datetime.now():%Y-%m-%d %H:%M}\n\n---\n\n{tekst}",
         encoding="utf-8",
     )
-    woorden = len(tekst.split())
     print(f"Klaar: {titel}")
-    print(f"{woorden} woorden opgeslagen in {pad}")
+    print(f"{len(tekst.split())} woorden opgeslagen in {pad}")
     return pad
+
+
+async def haal_op(url: str) -> Path:
+    async with AsyncWebCrawler(config=BrowserConfig(headless=True)) as crawler:
+        resultaat = await crawler.arun(url=url, config=maak_config())
+
+    if not resultaat.success:
+        raise RuntimeError(f"Ophalen mislukt: {resultaat.error_message}")
+    if (resultaat.status_code or 200) >= 400:
+        raise RuntimeError(f"Ophalen mislukt: de pagina gaf foutcode {resultaat.status_code}")
+    return bewaar(url, resultaat)
 
 
 if __name__ == "__main__":
