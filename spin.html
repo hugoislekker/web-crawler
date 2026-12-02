@@ -533,14 +533,14 @@ function trekDraad(el, soort) {
     if (d < kleinst) { kleinst = d; beste = p; }
   }
   if (beste && kleinst < 420) {
-    startStap(beste, { x: m.x, y: m.y }, nu, 140 / Math.sqrt(snelheid));
+    startStap(beste, { x: m.x, y: m.y }, nu, 100 / Math.sqrt(snelheid));
     beste.vastTot = nu + 1800 / Math.sqrt(snelheid);
   }
 }
 
 function werkPotenBij(nu) {
   if (!poten[0].voet) zetVoetenNeer();
-  const duur = 130 / Math.sqrt(snelheid);
+  const duur = 90 / Math.sqrt(snelheid);
   const bezig = poten.filter((p) => p.stap);
   for (const p of poten) {
     if (p.stap) {
@@ -659,7 +659,9 @@ function stap() {
     if (index >= woorden.length && woorden.length) $("status").textContent = "Klaar met lezen.";
     return;
   }
-  const wacht = verwerk(true);
+  // gewone woorden leest hij met zes tegelijk; bij een vondst stopt hij even
+  let wacht = verwerk(true), n = 1;
+  while (wacht <= 30 && n < 6 && index < woorden.length) { wacht = verwerk(true); n++; }
   timer = setTimeout(stap, wacht / snelheid);
 }
 
@@ -674,11 +676,11 @@ function verwerk(animeren) {
     doelX = midden + (m.x - midden) * 0.3; doelY = m.y + 40;
   }
 
-  let wacht = 55;
+  let wacht = 30;
   if (w.zin.kop && !w.zin.getoond && m) {          // een kopje: groot label, zoals in het filmpje
     w.zin.getoond = true;
     toonPop(w.zin.tekst.replace(/^#+\s*/, ""), m, "kop");
-    wacht = 350;
+    wacht = 150;
   }
   if (w.fig) {
     w.el.classList.add("gevonden");
@@ -688,10 +690,10 @@ function verwerk(animeren) {
       if (!w.el.classList.contains("jaar")) trekDraad(w.el, "roze");
       if (!w.el.classList.contains("jaar")) toonPop(w.el.textContent, m);
     }
-    wacht = 260;
+    wacht = 80;
   }
-  if (w.zoek && m) { trekDraad(w.el, "roze"); wacht = Math.max(wacht, 260); }
-  else if (w.term && m) { trekDraad(w.el, "spin"); wacht = Math.max(wacht, 150); }
+  if (w.zoek && m) { trekDraad(w.el, "roze"); wacht = Math.max(wacht, 80); }
+  else if (w.term && m) { trekDraad(w.el, "spin"); }
   if (w.zin.laatste === index && w.zin.soort) {
     const z = w.zin;
     z.el.classList.add(z.soort);
@@ -708,7 +710,7 @@ function verwerk(animeren) {
     gemarkeerd.push(z);
     if (animeren) maatMarkeringen();
     if (animeren) { tekenVak(z, tel[z.soort], true); trekDraad(z.el, "spin"); }
-    wacht = Math.max(wacht, z.soort === "obs" ? 300 : 400);
+    wacht = Math.max(wacht, z.soort === "obs" ? 100 : 120);
   }
   index++;
   if (!animeren) return 0;
@@ -752,8 +754,8 @@ function beweeg(nu) {
   // rustig en soepel naar het doel, met een maximale snelheid
   const dx = doelX - spinX, dy = doelY - spinY, afstand = Math.hypot(dx, dy);
   if (afstand > 0.3) {
-    const max = 0.3 * snelheid * dt;                          // pixels per frame
-    const zacht = afstand * (1 - Math.exp(-dt * 0.009 * snelheid));
+    const max = 0.8 * snelheid * dt;                          // pixels per frame
+    const zacht = afstand * (1 - Math.exp(-dt * 0.02 * snelheid));
     const s = Math.min(zacht, max);
     spinX += dx / afstand * s; spinY += dy / afstand * s;
   }
