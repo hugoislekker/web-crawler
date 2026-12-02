@@ -52,6 +52,8 @@ Met `--site` volgt de crawler links binnen dezelfde website, met een seconde pau
 .venv\Scripts\python.exe spin.py
 ```
 
+Makkelijker: dubbelklik op **start-spin.bat** in de map. Laat het zwarte venster open zolang je de spin gebruikt.
+
 Je browser opent op http://localhost:8000. Kies een artikel of plak een link. De spin loopt over de tekst en markeert:
 
 - **belangrijke zinnen** (blauw): de spin kiest zelf, zonder AI, de zinnen die het meest over de kern gaan. Ze staan ook rechts in een lijstje, als een soort samenvatting;
