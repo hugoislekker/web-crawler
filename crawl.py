@@ -12,6 +12,7 @@ Elke pagina komt als .md-bestand in 'resultaten/'.
 
 import argparse
 import asyncio
+import hashlib
 from collections import deque
 from pathlib import Path
 from urllib.parse import urldefrag, urljoin, urlparse
@@ -31,6 +32,8 @@ def schone_link(basis: str, href: str) -> str | None:
     link, _ = urldefrag(urljoin(basis, href))
     if not link.startswith(("http://", "https://")) or link.lower().endswith(OVERSLAAN):
         return None
+    if "?" in link:
+        return None  # vaak zoek-, bewerk- of sorteerpagina's in plaats van artikelen
     return link
 
 
@@ -38,6 +41,7 @@ async def crawl(start: list[str], max_paginas: int, max_diepte: int, volg_links:
     domeinen = {urlparse(u).netloc for u in start}
     rij = deque((u, 0) for u in start)
     gezien = set(start)
+    gezien_teksten = set()  # om dezelfde pagina onder een andere link over te slaan
     gelukt, mislukt = [], []
 
     async with AsyncWebCrawler(config=BrowserConfig(headless=True)) as crawler:
@@ -50,6 +54,17 @@ async def crawl(start: list[str], max_paginas: int, max_diepte: int, volg_links:
                     raise RuntimeError(resultaat.error_message)
                 if (resultaat.status_code or 200) >= 400:
                     raise RuntimeError(f"pagina gaf foutcode {resultaat.status_code}")
+                eind_url = resultaat.redirected_url or url
+                if eind_url != url and eind_url in gezien:
+                    print(f"Overgeslagen: stuurt door naar {eind_url}, die al gedaan is")
+                    continue
+                gezien.add(eind_url)
+                tekst = resultaat.markdown.fit_markdown or resultaat.markdown.raw_markdown or ""
+                vingerafdruk = hashlib.sha1(tekst.encode()).hexdigest()
+                if vingerafdruk in gezien_teksten:
+                    print("Overgeslagen: dezelfde tekst als een eerdere pagina")
+                    continue
+                gezien_teksten.add(vingerafdruk)
                 bewaar(url, resultaat)
                 gelukt.append(url)
             except Exception as fout:  # één kapotte pagina mag de rest niet stoppen
