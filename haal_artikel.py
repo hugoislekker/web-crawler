@@ -7,10 +7,13 @@ Het resultaat komt in de map 'resultaten/'.
 """
 
 import asyncio
+import os
 import re
 import sys
 from datetime import datetime
 from pathlib import Path
+
+os.environ.setdefault("CRAWL4AI_NO_CLOUD_NOTICE", "1")  # geen reclamebanner
 
 from crawl4ai import AsyncWebCrawler, BrowserConfig, CacheMode, CrawlerRunConfig
 from crawl4ai.content_filter_strategy import PruningContentFilterLXML

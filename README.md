@@ -54,8 +54,35 @@ Met `--site` volgt de crawler links binnen dezelfde website, met een seconde pau
 
 Je browser opent op http://localhost:8000. Kies een artikel of plak een link. De spin loopt over de tekst en markeert cijfers (oranje) en belangrijke zinnen met cijfers (groen). Je kunt de snelheid kiezen en een vraag stellen over het artikel (via gemma). Stoppen met Ctrl + C.
 
-## Volgende stap
+## Documenten lezen (bijvoorbeeld een PO)
 
-- Stap 4: prijzen volgen
+Klik in de spin-pagina op **Document openen**, of sleep een PDF- of Word-bestand (.docx) op de pagina. De spin leest het en markeert:
+
+- **cijfers** (oranje), zoals aantallen woorden, punten en percentages;
+- **eisen** (paars): zinnen met "moet", "minimaal", "ten minste", "beoordeling" enzovoort;
+- **deadlines** (rood): zinnen over inleveren of presenteren met een datum, tijd of week;
+- **observaties** (groen): zinnen met cijfers die iets laten zien, zoals een stijging of daling.
+
+Eisen en deadlines komen rechts in de **takenlijst**. Je vinkjes blijven bewaard. Een gescande PDF (een plaatje) kan de spin niet lezen.
+
+Via de opdrachtregel kan het ook: `.venv\Scripts\python.exe documenten.py mijn-PO.pdf`
+
+## Prijzen volgen
+
+```powershell
+.venv\Scripts\python.exe prijzen.py --toevoegen https://winkel.nl/product --naam "Koptelefoon"
+.venv\Scripts\python.exe prijzen.py
+.venv\Scripts\python.exe prijzen.py --geschiedenis
+```
+
+Elke keer dat je `prijzen.py` draait, wordt de prijs bewaard in `prijzen.csv`. Je ziet dan of het product goedkoper of duurder is geworden, en wat de laagste prijs ooit was. Sommige winkels blokkeren crawlers; dan lukt het bij die winkel niet.
+
+Elke dag automatisch om 9:00 controleren (eenmalig instellen in PowerShell, in deze map):
+
+```powershell
+schtasks /Create /SC DAILY /ST 09:00 /TN "Prijzen volgen" /TR "\"$PWD\.venv\Scripts\python.exe\" \"$PWD\prijzen.py\""
+```
+
+Stoppen: `schtasks /Delete /TN "Prijzen volgen"`.
 
 Zie [BELANGRIJK.md](BELANGRIJK.md) voor wat een goede crawler nodig heeft.

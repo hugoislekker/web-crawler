@@ -4,19 +4,22 @@ Gebruik:
     python spin.py
 
 Je browser opent vanzelf op http://localhost:8000. Stoppen doe je met Ctrl + C.
-Op de pagina kun je een artikel uit 'resultaten/' kiezen of een nieuwe link ophalen.
+Op de pagina kun je een artikel uit 'resultaten/' kiezen, een nieuwe link ophalen,
+of een document openen (PDF, Word of tekst), bijvoorbeeld een PO voor school.
 Het vraagveld gebruikt Ollama (hetzelfde model als samenvatten.py).
 """
 
 import asyncio
 import json
 import urllib.error
+import urllib.parse
 import urllib.request
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
+from documenten import bewaar_document
 from haal_artikel import RESULTATEN, haal_op
 from samenvatten import OLLAMA_URL, STANDAARD_MODEL
 
@@ -109,6 +112,16 @@ class Handler(BaseHTTPRequestHandler):
             self.stuur(404, {"fout": "niet gevonden"})
 
     def do_POST(self) -> None:
+        if self.path == "/api/document":
+            naam = urllib.parse.unquote(self.headers.get("X-Bestandsnaam", "document.txt"))
+            lengte = int(self.headers.get("Content-Length") or 0)
+            if lengte > 30_000_000:
+                return self.stuur(400, {"fout": "Dit bestand is te groot (meer dan 30 MB)."})
+            try:
+                pad = bewaar_document(naam, self.rfile.read(lengte))
+            except Exception as fout:
+                return self.stuur(400, {"fout": str(fout)})
+            return self.stuur(200, {"naam": pad.name})
         try:
             data = self.lees_json()
         except ValueError:

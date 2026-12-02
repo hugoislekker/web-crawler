@@ -16,6 +16,10 @@
     --cijfer-bg: rgba(255, 180, 84, 0.14);
     --obs: #5ee0c1;
     --obs-bg: rgba(94, 224, 193, 0.10);
+    --eis: #b69cff;
+    --eis-bg: rgba(182, 156, 255, 0.12);
+    --deadline: #ff6b8b;
+    --deadline-bg: rgba(255, 107, 139, 0.14);
     --spin: #e8ecf1;
     --gewricht: #ff6b8b;
     --knop: #20262d;
@@ -52,6 +56,11 @@
     outline: 1.5px solid var(--cijfer); animation: flits .6s ease-out; }
   .zin.obs .w { background: var(--obs-bg); }
   .zin.obs .w:not(.fig) { box-shadow: inset 0 -1.5px 0 var(--obs); }
+  .zin.eis .w { background: var(--eis-bg); }
+  .zin.eis .w:not(.fig) { box-shadow: inset 0 -1.5px 0 var(--eis); }
+  .zin.deadline .w { background: var(--deadline-bg); }
+  .zin.deadline .w:not(.fig) { box-shadow: inset 0 -2px 0 var(--deadline); }
+  .zin.deadline .fig.gevonden { color: var(--deadline); outline-color: var(--deadline); }
   @keyframes flits { from { box-shadow: 0 0 0 8px rgba(255,180,84,.45); } to { box-shadow: 0 0 0 0 rgba(255,180,84,0); } }
 
   #spin { position: absolute; left: 0; top: 0; width: 120px; height: 120px;
@@ -65,6 +74,15 @@
   aside li:hover { color: var(--kop); }
   #lijst-cijfers li { color: var(--cijfer); }
   #lijst-obs li { color: var(--gelezen); }
+  #lijst-taken { list-style: none; padding-left: 0; }
+  #lijst-taken li { display: flex; gap: 8px; align-items: flex-start; color: var(--gelezen); }
+  #lijst-taken li.deadline { color: var(--deadline); font-weight: 600; }
+  #lijst-taken li.af span { text-decoration: line-through; opacity: .5; }
+  #lijst-taken input { margin-top: 4px; accent-color: var(--eis); padding: 0; }
+  .uitleg { font-size: 12px; margin: -4px 0 10px; }
+  body.slepen::after { content: "Laat los om het document te openen"; position: fixed; inset: 0;
+    display: grid; place-items: center; font-size: 22px; color: var(--kop);
+    background: rgba(14,16,19,.85); border: 3px dashed var(--eis); z-index: 50; }
   #antwoord { white-space: pre-wrap; font-size: 14px; color: var(--gelezen);
     background: var(--bg); border: 1px solid var(--lijn); border-radius: 8px; padding: 10px; display: none; }
 
@@ -75,6 +93,8 @@
     border: 1px solid var(--lijn); border-radius: 999px; padding: 4px 14px; }
   #teller b { color: var(--cijfer); font-weight: 600; }
   #teller i { color: var(--obs); font-style: normal; font-weight: 600; }
+  #teller .e { color: var(--eis); font-weight: 600; }
+  #teller .d { color: var(--deadline); font-weight: 600; }
   #vraag { flex: 1; min-width: 220px; }
   #status { font-size: 13px; }
   .leeg { text-align: center; margin-top: 15vh; }
@@ -92,15 +112,20 @@
   <select id="kies" aria-label="Kies een artikel"></select>
   <input id="link" type="url" placeholder="Of plak een link naar een nieuw artikel…">
   <button id="haal">Ophalen</button>
+  <button id="open-doc" title="PDF, Word (.docx) of tekst">📄 Document openen</button>
+  <input id="bestand" type="file" accept=".pdf,.docx,.txt,.md" hidden>
 </header>
 
 <main>
   <div id="lezer">
     <svg id="draad"><line id="draadlijn" stroke="#ff6b8b" stroke-width="1" opacity="0"/></svg>
-    <div id="artikel"><p class="leeg">Kies een artikel bovenaan, of plak een link.</p></div>
+    <div id="artikel"><p class="leeg">Kies een artikel bovenaan, plak een link, of sleep een document (PDF of Word) hierheen.</p></div>
     <svg id="spin" viewBox="-60 -60 120 120" aria-hidden="true"></svg>
   </div>
   <aside>
+    <h3>Takenlijst</h3>
+    <p class="uitleg">Eisen en deadlines uit de tekst. Vink af wat je gedaan hebt.</p>
+    <ol id="lijst-taken"></ol>
     <h3>Gevonden cijfers</h3>
     <ol id="lijst-cijfers"></ol>
     <h3>Observaties</h3>
@@ -117,7 +142,7 @@
     <button data-s="0.5">0,5x</button><button data-s="1" class="actief">1x</button>
     <button data-s="2">2x</button><button data-s="4">4x</button>
   </div>
-  <span id="teller"><b>0</b> cijfers · <i>0</i> observaties</span>
+  <span id="teller"></span>
   <input id="vraag" placeholder="Stel een vraag over dit artikel…">
   <button id="stel">Vraag</button>
   <span id="status"></span>
@@ -132,7 +157,11 @@ const MAANDEN = "januari|februari|maart|april|mei|juni|juli|augustus|september|o
 const CIJFER = new RegExp([
   "[€$£]\\s?\\d[\\d.,]*(?:\\s?(?:miljoen|miljard|duizend|mln|mld|bn|k))?",   // bedragen
   "\\d+(?:[.,]\\d+)?\\s?(?:%|procent)",                                         // percentages
-  "\\d{1,2}\\s(?:" + MAANDEN + ")(?:\\s\\d{4})?",                               // datums
+  "(?:(?:maan|dins|woens|donder|vrij|zater|zon)dag\\s)?\\d{1,2}\\s(?:" + MAANDEN + ")(?:\\s\\d{4})?", // datums
+  "\\b\\d{1,2}[-/]\\d{1,2}(?:[-/]\\d{2,4})?\\b",                              // 12-03-2026
+  "\\b\\d{1,2}[:.]\\d{2}\\s?uur\\b|\\b\\d{1,2}:\\d{2}\\b",                 // tijden
+  "\\bweek\\s\\d{1,2}\\b",                                                     // week 12
+  "\\d+\\s(?:punten|punt|woorden|pagina's|paginas|bladzijden|bronnen|slides|dia's)\\b", // eisen in aantallen
   "\\d[\\d.,]*\\s(?:miljoen|miljard|duizend|km|kg|meter|uur|minuten|euro|dollar|keer)\\b", // met eenheid
   "\\b(?:1[5-9]\\d{2}|20\\d{2})\\b",                                            // jaartallen
   "\\b\\d{1,3}(?:[.,]\\d{3})+(?:[.,]\\d+)?\\b|\\b\\d{2,}(?:[.,]\\d+)?\\b",       // getallen
@@ -140,6 +169,18 @@ const CIJFER = new RegExp([
 
 // Zinnen met een cijfer én zo'n woord worden een "observatie".
 const SIGNAAL = /\b(groei\w*|steeg|stijg\w*|daal\w*|daling|toename|afname|meer dan|minder dan|hoogste|laagste|record|belangrijk\w*|omdat|daardoor|doordat|gevolg|oorzaak|ongeveer|gemiddeld|verdubbel\w*|helft|meest\w*|grootste|kleinste)\b/i;
+
+// Voor opdrachten (zoals een PO): eisen en deadlines herkennen.
+const DATUMACHTIG = new RegExp("(" + MAANDEN + "|\\d{1,2}[-/]\\d{1,2}|week\\s\\d|\\d:\\d{2}|uur)", "i");
+const DEADLINE = /\b(deadline|uiterlijk|uiterste|inlever\w*|ingeleverd|lever\w*|insturen|uploaden|presente\w*|toets\w*)\b/i;
+const EIS = /\b(moet|moeten|verplicht\w*|minimaal|maximaal|minstens|ten ?minste|niet meer dan|zorg (ervoor|dat)|vereist\w*|eis(en)?|criteri\w*|beoordeel\w*|beoordeling|let op|bevat|bestaat uit|inlever\w*|lever\w*|mag niet|mogen niet|weging|telt mee|punten)\b/i;
+
+function soortZin(zin, info) {
+  if (DEADLINE.test(zin) && (info.datum || /deadline/i.test(zin))) return "deadline";
+  if (EIS.test(zin) && zin.split(" ").length >= 4) return "eis";
+  if (info.cijfers >= 2 || (info.cijfers >= 1 && SIGNAAL.test(zin))) return "obs";
+  return null;
+}
 
 function schoon(md) {
   return md.replace(/!\[[^\]]*\]\([^)]*\)/g, "")
@@ -165,16 +206,16 @@ function bouwArtikel(a) {
     const el = document.createElement(isKop ? "h2" : "p");
     for (const zin of tekst.split(/(?<=[.!?])\s+(?=[A-Z0-9"'(•])/)) {
       if (el.childNodes.length) el.append(" ");
-      voegZinToe(el, zin);
+      voegZinToe(el, zin, isKop);
     }
     artikelEl.append(el);
   }
 }
 
-function voegZinToe(el, zin) {
+function voegZinToe(el, zin, isKop) {
   const zinEl = document.createElement("span");
   zinEl.className = "zin";
-  const info = { el: zinEl, tekst: zin, cijfers: 0, laatste: null };
+  const info = { el: zinEl, tekst: zin, cijfers: 0, laatste: null, datum: false };
   let pos = 0;
   const woord = (t, fig) => {
     const s = document.createElement("span");
@@ -189,10 +230,11 @@ function voegZinToe(el, zin) {
   for (const m of zin.matchAll(CIJFER)) {
     zin.slice(pos, m.index).split(" ").filter(Boolean).forEach((t) => woord(t, false));
     woord(m[0], true);
+    if (DATUMACHTIG.test(m[0])) info.datum = true;
     pos = m.index + m[0].length;
   }
   zin.slice(pos).split(" ").filter(Boolean).forEach((t) => woord(t, false));
-  info.obs = info.cijfers >= 2 || (info.cijfers >= 1 && SIGNAAL.test(zin));
+  info.soort = isKop ? null : soortZin(zin, info);
   zinnen.push(info);
   el.append(zinEl);
 }
@@ -232,7 +274,33 @@ function zetPoten(fase) {
 
 // ---------- Lezen en lopen ----------
 let index = 0, snelheid = 1, gepauzeerd = false, timer = null;
-let spinX = 60, spinY = 60, doelX = 60, doelY = 60, fase = 0, telCijfers = 0, telObs = 0;
+let spinX = 60, spinY = 60, doelX = 60, doelY = 60, fase = 0;
+let tel = { cijfers: 0, eis: 0, deadline: 0, obs: 0 }, huidigNaam = "";
+
+function toonTeller() {
+  $("teller").innerHTML = `<b>${tel.cijfers}</b> cijfers · <span class="e">${tel.eis}</span> eisen · ` +
+    `<span class="d">${tel.deadline}</span> deadlines · <i>${tel.obs}</i> observaties`;
+}
+toonTeller();
+
+function voegTaakToe(info, nr) {
+  const sleutel = "spin-taak:" + huidigNaam + ":" + nr;
+  const li = document.createElement("li");
+  if (info.soort === "deadline") li.className = "deadline";
+  const vink = document.createElement("input");
+  vink.type = "checkbox";
+  try { vink.checked = localStorage.getItem(sleutel) === "1"; } catch {}
+  li.classList.toggle("af", vink.checked);
+  vink.onchange = () => {
+    li.classList.toggle("af", vink.checked);
+    try { localStorage.setItem(sleutel, vink.checked ? "1" : "0"); } catch {}
+  };
+  const tekst = document.createElement("span");
+  tekst.textContent = (info.soort === "deadline" ? "⏰ " : "") + info.tekst;
+  tekst.onclick = () => info.el.scrollIntoView({ behavior: "smooth", block: "center" });
+  li.append(vink, tekst);
+  $("lijst-taken").append(li);
+}
 let draadTot = 0;
 
 function middenVan(el) {
@@ -254,18 +322,23 @@ function stap() {
   let wacht = 140;
   if (w.fig) {
     w.el.classList.add("gevonden");
-    telCijfers++;
+    tel.cijfers++;
     voegToeAanLijst("lijst-cijfers", w.el.textContent, w.el);
     draadTot = performance.now() + 900;
     wacht = 600;
   }
-  if (w.zin.laatste === index && w.zin.obs) {
-    w.zin.el.classList.add("obs");
-    telObs++;
-    voegToeAanLijst("lijst-obs", w.zin.tekst.length > 140 ? w.zin.tekst.slice(0, 140) + "…" : w.zin.tekst, w.zin.el);
-    wacht = Math.max(wacht, 500);
+  if (w.zin.laatste === index && w.zin.soort) {
+    const z = w.zin;
+    z.el.classList.add(z.soort);
+    tel[z.soort]++;
+    if (z.soort === "obs") {
+      voegToeAanLijst("lijst-obs", z.tekst.length > 140 ? z.tekst.slice(0, 140) + "…" : z.tekst, z.el);
+    } else {
+      voegTaakToe(z, zinnen.indexOf(z));
+    }
+    wacht = Math.max(wacht, z.soort === "obs" ? 500 : 700);
   }
-  $("teller").innerHTML = `<b>${telCijfers}</b> cijfers · <i>${telObs}</i> observaties`;
+  toonTeller();
 
   // spin in beeld houden
   const zichtbaar = m.y - lezer.scrollTop;
@@ -305,10 +378,11 @@ requestAnimationFrame(beweeg);
 
 function begin() {
   clearTimeout(timer);
-  index = 0; telCijfers = 0; telObs = 0;
-  $("lijst-cijfers").innerHTML = ""; $("lijst-obs").innerHTML = "";
-  document.querySelectorAll(".gelezen,.gevonden,.obs").forEach((e) => e.classList.remove("gelezen", "gevonden", "obs"));
-  $("teller").innerHTML = "<b>0</b> cijfers · <i>0</i> observaties";
+  index = 0; tel = { cijfers: 0, eis: 0, deadline: 0, obs: 0 };
+  $("lijst-cijfers").innerHTML = ""; $("lijst-obs").innerHTML = ""; $("lijst-taken").innerHTML = "";
+  document.querySelectorAll(".gelezen,.gevonden,.obs,.eis,.deadline").forEach((e) =>
+    e.classList.remove("gelezen", "gevonden", "obs", "eis", "deadline"));
+  toonTeller();
   $("status").textContent = "";
   lezer.scrollTo({ top: 0 });
   gepauzeerd = false; $("pauze").textContent = "Pauze";
@@ -344,6 +418,7 @@ async function laadLijst(kies) {
 async function laadArtikel(naam) {
   const r = await fetch("/api/artikel?naam=" + encodeURIComponent(naam));
   if (!r.ok) return;
+  huidigNaam = naam;
   bouwArtikel(await r.json());
   $("antwoord").style.display = "none";
   begin();
@@ -366,6 +441,31 @@ $("haal").onclick = async () => {
     $("status").textContent = "Ophalen mislukt: " + fout.message;
   } finally { $("haal").disabled = false; }
 };
+async function openDocument(bestand) {
+  if (!bestand) return;
+  $("status").textContent = `Bezig met lezen van ${bestand.name}…`;
+  try {
+    const r = await fetch("/api/document", { method: "POST", body: bestand,
+      headers: { "X-Bestandsnaam": encodeURIComponent(bestand.name) } });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.fout);
+    $("status").textContent = "";
+    await laadLijst(d.naam);
+  } catch (fout) {
+    $("status").textContent = "Openen mislukt: " + fout.message;
+  }
+}
+$("open-doc").onclick = () => $("bestand").click();
+$("bestand").onchange = (e) => { openDocument(e.target.files[0]); e.target.value = ""; };
+let sleepTeller = 0;
+document.addEventListener("dragenter", (e) => { e.preventDefault(); sleepTeller++; document.body.classList.add("slepen"); });
+document.addEventListener("dragleave", () => { if (--sleepTeller <= 0) { sleepTeller = 0; document.body.classList.remove("slepen"); } });
+document.addEventListener("dragover", (e) => e.preventDefault());
+document.addEventListener("drop", (e) => {
+  e.preventDefault(); sleepTeller = 0; document.body.classList.remove("slepen");
+  openDocument(e.dataTransfer.files[0]);
+});
+
 $("link").onkeydown = (e) => { if (e.key === "Enter") $("haal").click(); };
 
 $("stel").onclick = async () => {

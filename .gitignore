@@ -1,3 +1,5 @@
 .venv/
 __pycache__/
 resultaten/
+prijzen.txt
+prijzen.csv
