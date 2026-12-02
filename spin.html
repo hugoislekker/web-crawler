@@ -20,6 +20,7 @@
     --eis-bg: rgba(182, 156, 255, 0.12);
     --deadline: #ff6b8b;
     --deadline-bg: rgba(255, 107, 139, 0.14);
+    --kern: #6cb6ff;
     --spin: #e8ecf1;
     --gewricht: #ff6b8b;
     --knop: #20262d;
@@ -55,7 +56,7 @@
   .fig.gevonden { color: var(--cijfer); background: var(--cijfer-bg);
     outline: 1.5px solid var(--cijfer); animation: flits .6s ease-out; }
   /* Belangrijke zinnen krijgen een gearceerd blok (zie #markeringen). */
-  .zin.obs .w, .zin.eis .w, .zin.deadline .w { color: var(--kop); }
+  .zin.obs .w, .zin.eis .w, .zin.deadline .w, .zin.kern .w { color: var(--kop); }
   #markeringen { position: absolute; left: 0; top: 0; pointer-events: none; z-index: 1; overflow: visible; }
   #artikel { z-index: 2; }
   #markeringen .rand { fill: none; stroke-width: 1.5; stroke-dasharray: 1200; stroke-dashoffset: 1200;
@@ -68,6 +69,8 @@
   #markeringen.stil * { animation: none !important; opacity: 1 !important; stroke-dashoffset: 0 !important; }
   @keyframes teken { to { stroke-dashoffset: 0; } }
   @keyframes verschijn { to { opacity: 1; } }
+  .fig.jaar.gevonden { outline: none; background: none; animation: none;
+    box-shadow: inset 0 -1px 0 var(--cijfer); }
   .zin.deadline .fig.gevonden { color: var(--deadline); outline-color: var(--deadline); }
   @keyframes flits { from { box-shadow: 0 0 0 8px rgba(255,180,84,.45); } to { box-shadow: 0 0 0 0 rgba(255,180,84,0); } }
 
@@ -82,6 +85,8 @@
   aside li:hover { color: var(--kop); }
   #lijst-cijfers li { color: var(--cijfer); }
   #lijst-obs li { color: var(--gelezen); }
+  #lijst-kern li { color: var(--gelezen); }
+  #lijst-kern li::marker { color: var(--kern); font-weight: 600; }
   #lijst-taken { list-style: none; padding-left: 0; }
   #lijst-taken li { display: flex; gap: 8px; align-items: flex-start; color: var(--gelezen); }
   #lijst-taken li.deadline { color: var(--deadline); font-weight: 600; }
@@ -103,6 +108,7 @@
   #teller i { color: var(--obs); font-style: normal; font-weight: 600; }
   #teller .e { color: var(--eis); font-weight: 600; }
   #teller .d { color: var(--deadline); font-weight: 600; }
+  #teller .k { color: var(--kern); font-weight: 600; }
   #vraag { flex: 1; min-width: 220px; }
   #status { font-size: 13px; }
   .leeg { text-align: center; margin-top: 15vh; }
@@ -133,6 +139,8 @@
           <line x1="0" y1="0" x2="0" y2="7" stroke="#5ee0c1" stroke-width="2" opacity=".28"/></pattern>
         <pattern id="arcering-eis" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
           <line x1="0" y1="0" x2="0" y2="7" stroke="#b69cff" stroke-width="2" opacity=".3"/></pattern>
+        <pattern id="arcering-kern" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+          <line x1="0" y1="0" x2="0" y2="7" stroke="#6cb6ff" stroke-width="2.2" opacity=".3"/></pattern>
         <pattern id="arcering-deadline" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)">
           <line x1="0" y1="0" x2="0" y2="6" stroke="#ff6b8b" stroke-width="2" opacity=".35"/></pattern>
       </defs>
@@ -142,9 +150,14 @@
     <svg id="spin" viewBox="-60 -60 120 120" aria-hidden="true"></svg>
   </div>
   <aside>
-    <h3>Takenlijst</h3>
-    <p class="uitleg">Eisen en deadlines uit de tekst. Vink af wat je gedaan hebt.</p>
-    <ol id="lijst-taken"></ol>
+    <h3>Belangrijkste zinnen</h3>
+    <p class="uitleg">De spin kiest de zinnen die het meest over de kern van de tekst gaan.</p>
+    <ol id="lijst-kern"></ol>
+    <div id="taken-blok">
+      <h3>Takenlijst</h3>
+      <p class="uitleg">Eisen en deadlines uit de tekst. Vink af wat je gedaan hebt.</p>
+      <ol id="lijst-taken"></ol>
+    </div>
     <h3>Gevonden cijfers</h3>
     <ol id="lijst-cijfers"></ol>
     <h3>Observaties</h3>
@@ -194,11 +207,66 @@ const DATUMACHTIG = new RegExp("(" + MAANDEN + "|\\d{1,2}[-/]\\d{1,2}|week\\s\\d
 const DEADLINE = /\b(deadline|uiterlijk|uiterste|inlever\w*|ingeleverd|lever\w*|insturen|uploaden|presente\w*|toets\w*)\b/i;
 const EIS = /\b(moet|moeten|verplicht\w*|minimaal|maximaal|minstens|ten ?minste|niet meer dan|zorg (ervoor|dat)|vereist\w*|eis(en)?|criteri\w*|beoordeel\w*|beoordeling|let op|bevat|bestaat uit|inlever\w*|lever\w*|mag niet|mogen niet|weging|telt mee|punten)\b/i;
 
+let isDocument = false;  // eisen en deadlines alleen bij eigen documenten, zoals een PO
+
 function soortZin(zin, info) {
+  if (!isDocument) return (info.cijfers >= 2 || (info.cijfers >= 1 && SIGNAAL.test(zin))) ? "obs" : null;
   if (DEADLINE.test(zin) && (info.datum || /deadline/i.test(zin))) return "deadline";
   if (EIS.test(zin) && zin.split(" ").length >= 4) return "eis";
+  // jaartallen alleen tellen niet: er moet een echt cijfer in staan (bedrag, %, aantal…)
   if (info.cijfers >= 2 || (info.cijfers >= 1 && SIGNAAL.test(zin))) return "obs";
   return null;
+}
+
+// ---------- De belangrijkste zinnen kiezen (zonder AI) ----------
+// Een zin is belangrijk als hij veel woorden bevat die vaak in de tekst terugkomen,
+// aan het begin van een alinea staat, over de titel gaat, of woorden als
+// "belangrijk", "daardoor" of "is een" bevat.
+const STOPWOORDEN = new Set(("de het een en van in op te dat die is was zijn waren wordt worden werd werden met voor " +
+  "aan als bij door om uit tot naar over ook maar niet nog wel dan dit deze er hij zij ze ik je we wij hun haar zijn " +
+  "zich hem men of al meer kan kon zou zouden heeft hebben had hadden wat waar wie hoe toen nu daar hier zo veel " +
+  "vele andere ander onder tussen tegen sinds na zonder binnen want omdat doordat waardoor waarin waarbij welke " +
+  "elk elke ieder alle alles iets niets geen eens steeds vaak echter zoals ongeveer later eerst één twee drie").split(" "));
+const KERNWOORD = /\b(belangrijk\w*|essentie\w*|cruciaal|kortom|samengevat|conclusie|daarom|hierdoor|daardoor|doordat|gevolg\w*|oorza\w*|leidde tot|zorgde ervoor|(wordt|werd) (ook )?(wel )?(genoemd|gezien als|beschouwd als)|noemt men|betekent|bekend als|voornaamste|met name|grootste|keerpunt|definitie|kenmerk\w*|doel)\b/i;
+const DEFINITIE = /^[^,]{2,60}\b(is|zijn|was|waren) (een|de|het)\b/i;
+
+function inhoudswoorden(tekst) {
+  return (tekst.toLowerCase().match(/[a-zà-ÿ]{3,}/g) || []).filter((w) => !STOPWOORDEN.has(w));
+}
+
+function kiesKernzinnen(titel) {
+  const kandidaten = zinnen.filter((z) => !z.kop && z.tekst.split(" ").length >= 6);
+  if (kandidaten.length < 4) return;
+  const freq = new Map();
+  for (const z of kandidaten) for (const w of new Set(inhoudswoorden(z.tekst))) freq.set(w, (freq.get(w) || 0) + 1);
+  const maxF = Math.max(...freq.values());
+  const titelWoorden = new Set(inhoudswoorden(titel));
+
+  for (const z of kandidaten) {
+    const ww = [...new Set(inhoudswoorden(z.tekst))];
+    const n = z.tekst.split(" ").length;
+    let score = ww.length ? ww.reduce((s, w) => s + freq.get(w) / maxF, 0) / Math.sqrt(ww.length) : 0;
+    if (z.eersteInAlinea) score += 0.5;
+    if (z.alinea < 3) score += 0.3;
+    score += 0.4 * ww.filter((w) => titelWoorden.has(w)).length;
+    if (KERNWOORD.test(z.tekst)) score += 0.6;
+    if (DEFINITIE.test(z.tekst)) score += 0.5;
+    if (z.cijfers) score += 0.2;
+    if (n < 9) score -= 0.4;
+    if (n > 45) score -= 0.4;
+    z.score = score;
+  }
+  const aantal = Math.max(3, Math.min(30, Math.round(kandidaten.length * 0.25)));
+  const perAlinea = new Map();
+  let gekozen = 0;
+  for (const z of [...kandidaten].sort((a, b) => b.score - a.score)) {
+    if (gekozen >= aantal) break;
+    if (z.soort === "eis" || z.soort === "deadline") continue;
+    if ((perAlinea.get(z.alinea) || 0) >= 2) continue;  // verspreid over de tekst
+    perAlinea.set(z.alinea, (perAlinea.get(z.alinea) || 0) + 1);
+    z.soort = "kern";
+    gekozen++;
+  }
 }
 
 function schoon(md) {
@@ -212,39 +280,46 @@ let woorden = [], zinnen = [];
 
 function bouwArtikel(a) {
   woorden = []; zinnen = [];
+  isDocument = (a.bron || "").startsWith("Document:");
   artikelEl.innerHTML = "";
   const h = document.createElement("h2"); h.className = "titel"; h.textContent = a.titel;
   const b = document.createElement("div"); b.className = "bron"; b.textContent = a.bron;
   artikelEl.append(h, b);
 
+  let alinea = 0;
   for (const blok of a.tekst.split(/\n\s*\n|\n(?=#)/)) {
     let tekst = schoon(blok).replace(/\s+/g, " ").trim();
     if (!tekst || /^[-|: ]+$/.test(tekst)) continue;
     const isKop = /^#+\s/.test(tekst);
     tekst = tekst.replace(/^#+\s*/, "").replace(/^[-*]\s+/, "• ");
     const el = document.createElement(isKop ? "h2" : "p");
+    let eerste = true;
     for (const zin of tekst.split(/(?<=[.!?])\s+(?=[A-Z0-9"'(•])/)) {
       if (el.childNodes.length) el.append(" ");
-      voegZinToe(el, zin, isKop);
+      const info = voegZinToe(el, zin, isKop);
+      info.alinea = alinea; info.eersteInAlinea = eerste; eerste = false;
     }
+    if (!isKop) alinea++;
     artikelEl.append(el);
   }
+  kiesKernzinnen(a.titel);
 }
 
 function voegZinToe(el, zin, isKop) {
   const zinEl = document.createElement("span");
   zinEl.className = "zin";
-  const info = { el: zinEl, tekst: zin, cijfers: 0, laatste: null, datum: false };
+  const info = { el: zinEl, tekst: zin, cijfers: 0, laatste: null, datum: false, kop: isKop };
   let pos = 0;
   const woord = (t, fig) => {
     const s = document.createElement("span");
-    s.className = fig ? "w fig" : "w";
+    const jaar = fig && /^(1[5-9]\d{2}|20\d{2})$/.test(t);
+    s.className = fig ? (jaar ? "w fig jaar" : "w fig") : "w";
     s.textContent = t;
     if (zinEl.childNodes.length && !/^[.,;:!?)\]]/.test(t)) zinEl.append(" ");
     zinEl.append(s);
     woorden.push({ el: s, fig, zin: info });
     info.laatste = woorden.length - 1;
-    if (fig) info.cijfers++;
+    if (fig && !jaar) info.cijfers++;
   };
   for (const m of zin.matchAll(CIJFER)) {
     zin.slice(pos, m.index).split(" ").filter(Boolean).forEach((t) => woord(t, false));
@@ -256,6 +331,7 @@ function voegZinToe(el, zin, isKop) {
   info.soort = isKop ? null : soortZin(zin, info);
   zinnen.push(info);
   el.append(zinEl);
+  return info;
 }
 
 // ---------- De spin tekenen ----------
@@ -294,11 +370,13 @@ function zetPoten(fase) {
 // ---------- Lezen en lopen ----------
 let index = 0, snelheid = 1, gepauzeerd = false, timer = null;
 let spinX = 60, spinY = 60, doelX = 60, doelY = 60, fase = 0;
-let tel = { cijfers: 0, eis: 0, deadline: 0, obs: 0 }, huidigNaam = "";
+let tel = { cijfers: 0, kern: 0, eis: 0, deadline: 0, obs: 0 }, huidigNaam = "";
 
 function toonTeller() {
-  $("teller").innerHTML = `<b>${tel.cijfers}</b> cijfers · <span class="e">${tel.eis}</span> eisen · ` +
-    `<span class="d">${tel.deadline}</span> deadlines · <i>${tel.obs}</i> observaties`;
+  $("teller").innerHTML = `<b>${tel.cijfers}</b> cijfers · <span class="k">${tel.kern}</span> belangrijk · ` +
+    (isDocument ? `<span class="e">${tel.eis}</span> eisen · <span class="d">${tel.deadline}</span> deadlines · ` : "") +
+    `<i>${tel.obs}</i> observaties`;
+  $("taken-blok").style.display = isDocument ? "" : "none";
 }
 toonTeller();
 
@@ -352,6 +430,8 @@ function stap() {
     tel[z.soort]++;
     if (z.soort === "obs") {
       voegToeAanLijst("lijst-obs", z.tekst.length > 140 ? z.tekst.slice(0, 140) + "…" : z.tekst, z.el);
+    } else if (z.soort === "kern") {
+      voegToeAanLijst("lijst-kern", z.tekst, z.el);
     } else {
       voegTaakToe(z, zinnen.indexOf(z));
     }
@@ -400,8 +480,8 @@ function beweeg(nu) {
 requestAnimationFrame(beweeg);
 
 // ---------- Blokken om belangrijke zinnen ----------
-const KLEUR = { obs: "#5ee0c1", eis: "#b69cff", deadline: "#ff6b8b" };
-const LABEL = { obs: "OBSERVATIE", eis: "EIS", deadline: "DEADLINE" };
+const KLEUR = { obs: "#5ee0c1", eis: "#b69cff", deadline: "#ff6b8b", kern: "#6cb6ff" };
+const LABEL = { obs: "OBSERVATIE", eis: "EIS", deadline: "DEADLINE", kern: "BELANGRIJK" };
 let gemarkeerd = [], laatsteLabel = -100;
 
 function maak(tag, attrs, ouder) {
@@ -483,10 +563,10 @@ window.addEventListener("resize", () => { clearTimeout(hertekenTimer); hertekenT
 
 function begin() {
   clearTimeout(timer);
-  index = 0; tel = { cijfers: 0, eis: 0, deadline: 0, obs: 0 };
-  $("lijst-cijfers").innerHTML = ""; $("lijst-obs").innerHTML = ""; $("lijst-taken").innerHTML = "";
-  document.querySelectorAll(".gelezen,.gevonden,.obs,.eis,.deadline").forEach((e) =>
-    e.classList.remove("gelezen", "gevonden", "obs", "eis", "deadline"));
+  index = 0; tel = { cijfers: 0, kern: 0, eis: 0, deadline: 0, obs: 0 };
+  $("lijst-kern").innerHTML = ""; $("lijst-cijfers").innerHTML = ""; $("lijst-obs").innerHTML = ""; $("lijst-taken").innerHTML = "";
+  document.querySelectorAll(".gelezen,.gevonden,.obs,.eis,.deadline,.kern").forEach((e) =>
+    e.classList.remove("gelezen", "gevonden", "obs", "eis", "deadline", "kern"));
   toonTeller();
   gemarkeerd = []; laatsteLabel = -100; $("vakken").innerHTML = "";
   $("status").textContent = "";
