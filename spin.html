@@ -209,7 +209,7 @@ const DEADLINE = /\b(deadline|uiterlijk|uiterste|inlever\w*|ingeleverd|lever\w*|
 const EIS = /\b(moet|moeten|verplicht\w*|minimaal|maximaal|minstens|ten ?minste|niet meer dan|zorg (ervoor|dat)|vereist\w*|eis(en)?|criteri\w*|beoordeel\w*|beoordeling|let op|bevat|bestaat uit|inlever\w*|lever\w*|mag niet|mogen niet|weging|telt mee|punten)\b/i;
 
 // Menu- en categorieregels van websites (geen echte tekst).
-const ROMMEL = /[|·]|\b(Categorie\w*|Uitklappen|Inklappen|Overgenomen van|Bewerken|Brontekst|Zoeken|talen|Onderwerp toevoegen|ISBN|Geraadpleegd|Gearchiveerd|Wikidata|Navigatie|Cookie\w*)\b/i;
+const ROMMEL = /[|·]|\bvoor het hoofdartikel\b|^Zie\s?[A-Z]|\b(Categorie\w*|Uitklappen|Inklappen|Overgenomen van|Bewerken|Brontekst|Zoeken|talen|Onderwerp toevoegen|ISBN|Geraadpleegd|Gearchiveerd|Wikidata|Navigatie|Cookie\w*)\b/i;
 
 let isDocument = false;  // eisen en deadlines alleen bij eigen documenten, zoals een PO
 
@@ -277,9 +277,15 @@ function kiesKernzinnen(titel) {
   }
 }
 
+// Een markdown-link: [tekst](adres "titel"). Het adres of de titel kan zelf haakjes bevatten.
+const LINK = /\[([^\]]*)\]\((?:[^()\s]|\([^()]*\))*(?:\s+"(?:[^"\\]|\\.)*")?\)/g;
+
 function schoon(md) {
-  return md.replace(/!\[[^\]]*\]\([^)]*\)/g, "")
-           .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
+  return md.replace(/\[\[\d+\]\]\((?:[^()\s]|\([^()]*\))*(?:\s+"(?:[^"\\]|\\.)*")?\)/g, "")  // bronnummers [[12]](…)
+           .replace(/\[\d+\]/g, "")                                    // bronnummers [12]
+           .replace(/!\[[^\]]*\]\((?:[^()\s]|\([^()]*\))*(?:\s+"(?:[^"\\]|\\.)*")?\)/g, "")  // plaatjes
+           .replace(LINK, "$1")
+           .replace(/\\([()[\]])/g, "$1")
            .replace(/[*_`]+/g, "")
            .replace(/<[^>]+>/g, "");
 }
@@ -452,8 +458,8 @@ function verwerk(animeren) {
       voegTaakToe(z, zinnen.indexOf(z));
     }
     gemarkeerd.push(z);
-    maatMarkeringen();
-    tekenVak(z, tel[z.soort], animeren);
+    if (animeren) maatMarkeringen();
+    if (animeren) tekenVak(z, tel[z.soort], true);
     draadTot = performance.now() + 900;
     wacht = Math.max(wacht, z.soort === "obs" ? 700 : 900);
   }
@@ -472,6 +478,7 @@ function verwerk(animeren) {
 function allesInEenKeer() {
   clearTimeout(timer);
   while (index < woorden.length) verwerk(false);
+  hertekenAlles();  // alle blokken in één keer
   toonTeller();
   $("status").textContent = "Klaar met lezen.";
 }
@@ -515,9 +522,14 @@ function maak(tag, attrs, ouder) {
   return e;
 }
 
-function tekenVak(z, nr, animeren) {
-  const l = lezer.getBoundingClientRect(), a = artikelEl.getBoundingClientRect();
-  const regels = [...z.el.getClientRects()].filter((r) => r.width > 2);
+// Eerst alles opmeten, dan pas tekenen: anders moet de browser steeds opnieuw rekenen.
+function meetVak(z) {
+  return { l: lezer.getBoundingClientRect(), a: artikelEl.getBoundingClientRect(),
+           regels: [...z.el.getClientRects()].filter((r) => r.width > 2) };
+}
+
+function tekenVak(z, nr, animeren, maat = meetVak(z)) {
+  const { l, a, regels } = maat;
   if (!regels.length) return;
   const pos = (r) => ({ x: r.left - l.left + lezer.scrollLeft, y: r.top - l.top + lezer.scrollTop,
                         w: r.width, h: r.height });
@@ -580,7 +592,8 @@ function hertekenAlles() {
   laatsteLabel = -100;
   maatMarkeringen();
   const tel = {};
-  for (const z of gemarkeerd) { tel[z.soort] = (tel[z.soort] || 0) + 1; tekenVak(z, tel[z.soort], false); }
+  const maten = gemarkeerd.map(meetVak);
+  gemarkeerd.forEach((z, i) => { tel[z.soort] = (tel[z.soort] || 0) + 1; tekenVak(z, tel[z.soort], false, maten[i]); });
 }
 let hertekenTimer;
 window.addEventListener("resize", () => { clearTimeout(hertekenTimer); hertekenTimer = setTimeout(hertekenAlles, 150); });
