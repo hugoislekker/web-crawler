@@ -90,7 +90,9 @@
   #spin { position: absolute; left: 0; top: 0; width: 1px; height: 1px;
     pointer-events: none; z-index: 5; overflow: visible; }
   #spin .lijf { filter: drop-shadow(0 0 2px var(--spin)) drop-shadow(0 0 6px var(--spin)); }
-  #spin .draden { filter: drop-shadow(0 0 3px var(--gewricht)); }
+  #spin .draden { filter: drop-shadow(0 0 3px var(--spin)); }
+  .w.term.gelezen { color: #14161a; background: var(--spin); border-radius: 3px; padding: 0 2px;
+    box-shadow: 0 0 8px var(--spin); font-weight: 600; }
   #draad { position: absolute; left: 0; top: 0; pointer-events: none; z-index: 4; overflow: visible; }
 
   aside { border-left: 1px solid var(--lijn); background: var(--paneel); overflow-y: auto; padding: 16px; }
@@ -343,16 +345,30 @@ function kiesKernzinnen(titel) {
     z.score = score;
   }
   // ongeveer een kwart, maar bij hele lange teksten niet meer dan 60
-  const aantal = Math.max(3, Math.min(60, Math.round(kandidaten.length * 0.25)));
+  const aantal = Math.max(4, Math.min(100, Math.round(kandidaten.length * 0.4)));
   const perAlinea = new Map();
   let gekozen = 0;
   for (const z of [...kandidaten].sort((a, b) => b.score - a.score)) {
     if (gekozen >= aantal) break;
     if (z.soort === "eis" || z.soort === "deadline") continue;
-    if ((perAlinea.get(z.alinea) || 0) >= 2) continue;  // verspreid over de tekst
+    if ((perAlinea.get(z.alinea) || 0) >= 3) continue;  // verspreid over de tekst
     perAlinea.set(z.alinea, (perAlinea.get(z.alinea) || 0) + 1);
     z.soort = "kern";
     gekozen++;
+  }
+  // kernbegrippen: de inhoudswoorden die het vaakst terugkomen (en langer dan 4 letters)
+  const termen = new Set([...freq].filter(([w, n]) => n >= 2 && w.length > 4)
+    .sort((a, b) => b[1] - a[1]).slice(0, 10).map(([w]) => w));
+  const gezien = new Map();
+  for (const w of woorden) {
+    if (w.fig || w.zin.kop) continue;
+    const t = w.el.textContent.toLowerCase().replace(/[^\p{L}\p{N}-]/gu, "");
+    if (!termen.has(t)) continue;
+    const n = (gezien.get(t) || 0) + 1; gezien.set(t, n);
+    const inZin = (w.zin.termen || 0);
+    if (n <= 2 || (w.zin.soort === "kern" && inZin < 2)) {
+      w.term = true; w.el.classList.add("term"); w.zin.termen = inZin + 1;
+    }
   }
 }
 
@@ -462,116 +478,88 @@ function voegZinToe(el, zin, isKop) {
 }
 
 // ---------- De spin tekenen ----------
-// De spin is een lijntekening over de hele tekst. Elke poot staat vast op een
-// punt (een woord of een regel). Pas als het lijf te ver weg is, tilt de poot
-// zich op en zet hem neer op het dichtstbijzijnde woord. Zo loopt hij echt.
+// Een grote, dunne spin (zoals een hooiwagen) die rustig over de tekst glijdt.
+// Vanuit zijn kop schiet hij lange rechte draden naar alles wat belangrijk is.
 const NS = "http://www.w3.org/2000/svg";
 const poten = [];
 const svgEl = (tag, attrs, ouder) => { const e = document.createElementNS(NS, tag);
   for (const k in attrs) e.setAttribute(k, attrs[k]); ouder.append(e); return e; };
-const dradenEl = svgEl("g", { class: "draden" }, spinEl);   // roze draden naar vondsten
+const dradenEl = svgEl("g", { class: "draden" }, spinEl);
 const lijfEl = svgEl("g", { class: "lijf" }, spinEl);
 let lijfDelen;
-// rusthoek (graden, 0 = rechts, 90 = omlaag) en lengte van elke poot.
-// 0-3 links (voor naar achter), 4-7 rechts. Groep A en B stappen om de beurt.
-const RUST = [[-118, 150], [-158, 125], [158, 120], [118, 140],
-              [-62, 150], [-22, 125], [22, 120], [62, 140]];
-const GROEP = [0, 1, 0, 1, 1, 0, 1, 0];
+// richting (graden, 0 = rechts, 90 = omlaag), lengte en hoogte van de heup op het lijf
+const HOUDING = [[-122, 165, -8], [-162, 135, -4], [160, 130, 0], [112, 170, 4],
+                 [-58, 165, -8], [-18, 135, -4], [20, 130, 0], [68, 170, 4]];
 (function tekenSpin() {
-  for (let i = 0; i < 8; i++) {
-    const [hoek, lengte] = RUST[i];
-    poten.push({ i, hoek: hoek * Math.PI / 180, lengte, groep: GROEP[i],
-      voet: null, stap: null, vastTot: 0,
-      lijn: svgEl("polyline", { fill: "none", stroke: "var(--spin)", "stroke-width": 2,
-        "stroke-linecap": "round", "stroke-linejoin": "round" }, lijfEl),
-      punt: svgEl("circle", { r: 2.4, fill: "var(--gewricht)" }, lijfEl) });
-  }
+  HOUDING.forEach(([hoek, lengte, heup], i) => poten.push({
+    i, hoek: hoek * Math.PI / 180, lengte, heup, groep: [0, 1, 0, 1, 1, 0, 1, 0][i],
+    lijn: svgEl("polyline", { fill: "none", stroke: "var(--spin)", "stroke-width": 1.8,
+      "stroke-linecap": "round", "stroke-linejoin": "round" }, lijfEl),
+    punt: svgEl("circle", { r: 2, fill: "var(--gewricht)" }, lijfEl) }));
   lijfDelen = {
-    achter: svgEl("ellipse", { rx: 6, ry: 9, fill: "var(--bg)", stroke: "var(--spin)", "stroke-width": 2 }, lijfEl),
-    kop: svgEl("circle", { r: 3.6, fill: "var(--bg)", stroke: "var(--spin)", "stroke-width": 2 }, lijfEl),
+    ruggengraat: svgEl("line", { stroke: "var(--spin)", "stroke-width": 2.4, "stroke-linecap": "round" }, lijfEl),
+    achter: svgEl("ellipse", { rx: 4.5, ry: 8, fill: "var(--bg)", stroke: "var(--spin)", "stroke-width": 1.8 }, lijfEl),
+    kop: svgEl("circle", { r: 4, fill: "var(--bg)", stroke: "var(--spin)", "stroke-width": 1.8 }, lijfEl),
+    oog: svgEl("circle", { r: 1.6, fill: "var(--gewricht)" }, lijfEl),
   };
 })();
 
-let grijp = null;   // { x, y, tot }: wat de spin net gevonden heeft
-let draden = [];    // roze draden van het lijf naar vondsten: { x, y, tot }
+let draden = [];     // { el, x, y, t0, tot, kleur }: draden van de kop naar vondsten
+let loopfase = 0, kanteling = 0;
+function zetVoetenNeer() { loopfase = 0; }
 
-function rustpunt(p) {
-  return { x: spinX + Math.cos(p.hoek) * p.lengte, y: spinY + Math.sin(p.hoek) * p.lengte * 0.8 };
+function trekDraad(el, soort) {
+  const m = middenVan(el), nu = performance.now();
+  const kleur = soort === "roze" ? "var(--gewricht)" : "var(--spin)";
+  draden.push({ x: m.x, y: m.y, t0: nu, tot: nu + 4200 / Math.sqrt(snelheid), kleur });
+  if (draden.length > 7) draden.shift();
 }
 
-// Zoek een woord vlak bij dit punt, zodat de voet óp iets staat.
-function landingsplek(x, y) {
-  const l = lezer.getBoundingClientRect();
-  const el = document.elementFromPoint(l.left + x - lezer.scrollLeft, l.top + y - lezer.scrollTop);
-  if (el && el.classList && el.classList.contains("w")) {
-    const r = el.getBoundingClientRect();
-    const rx = Math.min(Math.max(x, r.left - l.left + lezer.scrollLeft + 2), r.right - l.left + lezer.scrollLeft - 2);
-    return { x: rx, y: r.bottom - l.top + lezer.scrollTop - 2 };   // op de onderkant van het woord
-  }
-  return { x, y };
-}
-
-function zetVoetenNeer() {
-  for (const p of poten) { p.voet = rustpunt(p); p.stap = null; p.vastTot = 0; }
-}
-
-function startStap(p, doel, nu, duur) {
-  p.stap = { van: { ...p.voet }, naar: doel, t0: nu, duur };
-}
-
-function werkPotenBij(nu) {
-  if (!poten[0].voet) zetVoetenNeer();
-  const stapDuur = 260 / Math.sqrt(snelheid);
-  const bezig = poten.filter((p) => p.stap);
-  // een poot reikt naar wat er net gevonden is
-  if (grijp && !grijp.gepakt) {
-    grijp.gepakt = true;
-    let beste = null, kleinst = Infinity;
-    for (const p of poten) {
-      const rp = rustpunt(p), d = Math.hypot(rp.x - grijp.x, rp.y - grijp.y);
-      if (d < kleinst) { kleinst = d; beste = p; }
-    }
-    if (beste) { startStap(beste, { x: grijp.x, y: grijp.y + 8 }, nu, stapDuur); beste.vastTot = grijp.tot; }
-  }
+function tekenSpinNu(nu) {
+  const kop = { x: spinX + Math.sin(kanteling) * 16, y: spinY - 16 };
   for (const p of poten) {
-    if (p.stap) {
-      const t = Math.min(1, (nu - p.stap.t0) / p.stap.duur);
-      const e = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
-      p.voet = { x: p.stap.van.x + (p.stap.naar.x - p.stap.van.x) * e,
-                 y: p.stap.van.y + (p.stap.naar.y - p.stap.van.y) * e - Math.sin(Math.PI * t) * 14 };
-      if (t >= 1) p.stap = null;
-      continue;
-    }
-    const rp = rustpunt(p), ver = Math.hypot(p.voet.x - rp.x, p.voet.y - rp.y);
-    if (nu < p.vastTot && ver < p.lengte * 2.2) continue;         // blijft op de vondst staan
-    if (ver < p.lengte * 0.42) continue;                           // staat nog goed
-    if (bezig.some((q) => q.groep !== p.groep) || bezig.length >= 4) continue;  // om de beurt
-    // stap een stukje verder dan het rustpunt, in de richting waarin het lijf loopt
-    const vx = doelX - spinX, vy = doelY - spinY, v = Math.hypot(vx, vy) || 1;
-    const voor = Math.min(v, p.lengte * 0.3);
-    startStap(p, landingsplek(rp.x + vx / v * voor, rp.y + vy / v * voor), nu, stapDuur);
-    bezig.push(p);
-  }
-}
-
-function tekenPoten() {
-  for (const p of poten) {
-    // heup aan het lijf, knie omhoog geknikt (twee rechte stukken, zoals een echte spin)
-    const hx = spinX + Math.cos(p.hoek) * 5, hy = spinY + Math.sin(p.hoek) * 4;
-    const fx = p.voet.x, fy = p.voet.y;
+    const hx = spinX, hy = spinY + p.heup;
+    // poten bewegen zacht mee met het lopen, om de beurt (groep 0 en 1)
+    const zwaai = Math.sin(loopfase + (p.groep ? Math.PI : 0));
+    const adem = Math.sin(nu / 900 + p.i) * 1.5;
+    const a = p.hoek + zwaai * 0.07 + kanteling * 0.4;
+    const fx = hx + Math.cos(a) * p.lengte + adem;
+    const fy = hy + Math.sin(a) * p.lengte * 0.85 - Math.max(0, zwaai) * 6;
     const dx = fx - hx, dy = fy - hy, d = Math.hypot(dx, dy) || 1;
-    const deel = p.lengte * 0.62;                     // lengte van elk pootdeel
-    const h = d < 2 * deel ? Math.sqrt(deel * deel - (d / 2) * (d / 2)) : 0;
-    let nx = -dy / d, ny = dx / d;                    // loodrecht op de poot
-    const kant = Math.cos(p.hoek) < 0 ? -1 : 1;       // knie omhoog en naar buiten, als een boog
-    if (nx * kant * 0.6 - ny * 0.8 < 0) { nx = -nx; ny = -ny; }
+    const deel = p.lengte * 0.6, h = d < 2 * deel ? Math.sqrt(deel * deel - (d / 2) ** 2) : 0;
+    let nx = -dy / d, ny = dx / d;
+    const kant = Math.cos(p.hoek) < 0 ? -1 : 1;           // knie omhoog en naar buiten
+    if (nx * kant * 0.5 - ny * 0.85 < 0) { nx = -nx; ny = -ny; }
     const kx = hx + dx / 2 + nx * h, ky = hy + dy / 2 + ny * h;
     p.lijn.setAttribute("points", `${hx.toFixed(1)},${hy.toFixed(1)} ${kx.toFixed(1)},${ky.toFixed(1)} ${fx.toFixed(1)},${fy.toFixed(1)}`);
     p.punt.setAttribute("cx", fx.toFixed(1)); p.punt.setAttribute("cy", fy.toFixed(1));
-    p.punt.setAttribute("r", p.stap ? 1.6 : 2.4);
   }
-  lijfDelen.achter.setAttribute("cx", spinX); lijfDelen.achter.setAttribute("cy", spinY + 8);
-  lijfDelen.kop.setAttribute("cx", spinX); lijfDelen.kop.setAttribute("cy", spinY - 4);
+  const L = lijfDelen;
+  L.ruggengraat.setAttribute("x1", kop.x); L.ruggengraat.setAttribute("y1", kop.y);
+  L.ruggengraat.setAttribute("x2", spinX - Math.sin(kanteling) * 10); L.ruggengraat.setAttribute("y2", spinY + 12);
+  L.achter.setAttribute("cx", spinX - Math.sin(kanteling) * 12); L.achter.setAttribute("cy", spinY + 18);
+  L.kop.setAttribute("cx", kop.x); L.kop.setAttribute("cy", kop.y);
+  L.oog.setAttribute("cx", kop.x); L.oog.setAttribute("cy", kop.y - 0.5);
+
+  // draden van de kop naar de vondsten: ze schieten uit en vervagen daarna
+  draden = draden.filter((d) => d.tot > nu);
+  while (dradenEl.childNodes.length < draden.length * 2) {
+    svgEl("line", { "stroke-width": 2.2 }, dradenEl);
+    svgEl("rect", { width: 9, height: 9, fill: "none", "stroke-width": 2 }, dradenEl);
+  }
+  const delen = [...dradenEl.childNodes];
+  for (let i = 0; i < delen.length; i += 2) {
+    const d = draden[i / 2], lijn = delen[i], blok = delen[i + 1];
+    if (!d) { lijn.setAttribute("opacity", 0); blok.setAttribute("opacity", 0); continue; }
+    const uit = Math.min(1, (nu - d.t0) / 260);                // eerst uitschieten
+    const ex = kop.x + (d.x - kop.x) * uit, ey = kop.y + (d.y - kop.y) * uit;
+    const zicht = Math.min(0.95, (d.tot - nu) / 900);
+    lijn.setAttribute("x1", kop.x); lijn.setAttribute("y1", kop.y);
+    lijn.setAttribute("x2", ex); lijn.setAttribute("y2", ey);
+    lijn.setAttribute("stroke", d.kleur); lijn.setAttribute("opacity", zicht);
+    blok.setAttribute("x", ex - 4.5); blok.setAttribute("y", ey - 4.5);
+    blok.setAttribute("stroke", d.kleur); blok.setAttribute("opacity", uit < 1 ? 0 : zicht);
+  }
 }
 
 // ---------- Lezen en lopen ----------
@@ -632,7 +620,7 @@ function verwerk(animeren) {
   if (m) {
     // het lijf loopt rustig mee: niet elk woord heen en weer, maar half naar het midden van de tekst
     const midden = artikelEl.offsetLeft + artikelEl.offsetWidth / 2;
-    doelX = midden + (m.x - midden) * 0.5; doelY = m.y + 34;
+    doelX = midden + (m.x - midden) * 0.35; doelY = m.y + 70;
   }
 
   let wacht = 210;
@@ -641,17 +629,13 @@ function verwerk(animeren) {
     tel.cijfers++;
     voegToeAanLijst("lijst-cijfers", w.el.textContent, w.el);
     if (m) {
-      grijp = { x: m.x, y: m.y, tot: performance.now() + 2500 / snelheid };
-      draden.push({ x: m.x, y: m.y, tot: performance.now() + 3500 / snelheid });
+      if (!w.el.classList.contains("jaar")) trekDraad(w.el, "roze");
       if (!w.el.classList.contains("jaar")) toonPop(w.el.textContent, m);
     }
     wacht = 600;
   }
-  if (w.zoek && m) {
-    grijp = { x: m.x, y: m.y, tot: performance.now() + 2500 / snelheid };
-    draden.push({ x: m.x, y: m.y, tot: performance.now() + 3500 / snelheid });
-    wacht = Math.max(wacht, 600);
-  }
+  if (w.zoek && m) { trekDraad(w.el, "roze"); wacht = Math.max(wacht, 600); }
+  else if (w.term && m) { trekDraad(w.el, "spin"); wacht = Math.max(wacht, 380); }
   if (w.zin.laatste === index && w.zin.soort) {
     const z = w.zin;
     z.el.classList.add(z.soort);
@@ -667,7 +651,7 @@ function verwerk(animeren) {
     }
     gemarkeerd.push(z);
     if (animeren) maatMarkeringen();
-    if (animeren) tekenVak(z, tel[z.soort], true);
+    if (animeren) { tekenVak(z, tel[z.soort], true); trekDraad(z.el, "spin"); }
     wacht = Math.max(wacht, z.soort === "obs" ? 700 : 900);
   }
   index++;
@@ -717,20 +701,10 @@ function beweeg(nu) {
     const s = Math.min(zacht, max);
     spinX += dx / afstand * s; spinY += dy / afstand * s;
   }
-  werkPotenBij(nu);
-  tekenPoten();
-
-  // roze draden van het lijf naar de laatste vondsten
-  draden = draden.filter((d) => d.tot > nu).slice(-4);
-  while (dradenEl.childNodes.length < draden.length)
-    svgEl("line", { stroke: "var(--gewricht)", "stroke-width": 1.4 }, dradenEl);
-  [...dradenEl.childNodes].forEach((l, i) => {
-    const d = draden[i];
-    if (!d) { l.setAttribute("opacity", 0); return; }
-    l.setAttribute("x1", spinX); l.setAttribute("y1", spinY);
-    l.setAttribute("x2", d.x); l.setAttribute("y2", d.y);
-    l.setAttribute("opacity", Math.min(0.9, (d.tot - nu) / 800));
-  });
+  // lopen: de poten zwaaien mee met de afgelegde weg, het lijf helt licht over
+  loopfase += Math.min(afstand, 40) * 0.004 * dt / 16;
+  kanteling += ((Math.max(-1, Math.min(1, dx / 120)) * 0.25) - kanteling) * 0.05;
+  tekenSpinNu(nu);
   $("live").classList.toggle("aan", !gepauzeerd && index < woorden.length && woorden.length > 0);
   $("live").textContent = !woorden.length ? "KLAAR" : gepauzeerd ? "PAUZE" : index < woorden.length ? "LEEST" : "KLAAR";
   requestAnimationFrame(beweeg);
@@ -865,7 +839,7 @@ function begin() {
   gemarkeerd = []; laatsteLabel = -100; $("vakken").innerHTML = ""; tekenMinikaart();
   $("status").textContent = "";
   lezer.scrollTo({ top: 0 });
-  draden = []; grijp = null;
+  draden = [];
   spinX = doelX = artikelEl.offsetLeft + artikelEl.offsetWidth / 2; spinY = doelY = 140; zetVoetenNeer();
   gepauzeerd = false; $("pauze").textContent = "Pauze";
   timer = setTimeout(stap, 400);
