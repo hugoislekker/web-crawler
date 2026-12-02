@@ -44,7 +44,7 @@
 
   main { display: grid; grid-template-columns: 1fr 300px; min-height: 0; }
   #lezer { position: relative; overflow-y: auto; padding: 40px 48px 120px; }
-  #artikel { max-width: 760px; margin: 0 auto; position: relative; }
+  #artikel { max-width: 720px; margin: 0 auto; position: relative; }
   #artikel h2 { color: var(--kop); font-size: 20px; margin: 28px 0 8px; }
   #artikel .titel { font-size: 26px; margin-top: 0; }
   #artikel .bron { font-size: 13px; margin-bottom: 24px; word-break: break-all; }
@@ -54,12 +54,20 @@
   .fig { border-radius: 4px; padding: 0 2px; }
   .fig.gevonden { color: var(--cijfer); background: var(--cijfer-bg);
     outline: 1.5px solid var(--cijfer); animation: flits .6s ease-out; }
-  .zin.obs .w { background: var(--obs-bg); }
-  .zin.obs .w:not(.fig) { box-shadow: inset 0 -1.5px 0 var(--obs); }
-  .zin.eis .w { background: var(--eis-bg); }
-  .zin.eis .w:not(.fig) { box-shadow: inset 0 -1.5px 0 var(--eis); }
-  .zin.deadline .w { background: var(--deadline-bg); }
-  .zin.deadline .w:not(.fig) { box-shadow: inset 0 -2px 0 var(--deadline); }
+  /* Belangrijke zinnen krijgen een gearceerd blok (zie #markeringen). */
+  .zin.obs .w, .zin.eis .w, .zin.deadline .w { color: var(--kop); }
+  #markeringen { position: absolute; left: 0; top: 0; pointer-events: none; z-index: 1; overflow: visible; }
+  #artikel { z-index: 2; }
+  #markeringen .rand { fill: none; stroke-width: 1.5; stroke-dasharray: 1200; stroke-dashoffset: 1200;
+    animation: teken 0.9s ease-out forwards; }
+  #markeringen .arcering { opacity: 0; animation: verschijn .5s .3s ease-out forwards; }
+  #markeringen .leider { fill: none; stroke-width: 1; stroke-dasharray: 3 3; opacity: 0;
+    animation: verschijn .4s .5s ease-out forwards; }
+  #markeringen .label { opacity: 0; animation: verschijn .4s .6s ease-out forwards; }
+  #markeringen .label text { font: 600 10px ui-monospace, Consolas, monospace; letter-spacing: .06em; }
+  #markeringen.stil * { animation: none !important; opacity: 1 !important; stroke-dashoffset: 0 !important; }
+  @keyframes teken { to { stroke-dashoffset: 0; } }
+  @keyframes verschijn { to { opacity: 1; } }
   .zin.deadline .fig.gevonden { color: var(--deadline); outline-color: var(--deadline); }
   @keyframes flits { from { box-shadow: 0 0 0 8px rgba(255,180,84,.45); } to { box-shadow: 0 0 0 0 rgba(255,180,84,0); } }
 
@@ -119,6 +127,17 @@
 <main>
   <div id="lezer">
     <svg id="draad"><line id="draadlijn" stroke="#ff6b8b" stroke-width="1" opacity="0"/></svg>
+    <svg id="markeringen">
+      <defs>
+        <pattern id="arcering-obs" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+          <line x1="0" y1="0" x2="0" y2="7" stroke="#5ee0c1" stroke-width="2" opacity=".28"/></pattern>
+        <pattern id="arcering-eis" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+          <line x1="0" y1="0" x2="0" y2="7" stroke="#b69cff" stroke-width="2" opacity=".3"/></pattern>
+        <pattern id="arcering-deadline" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)">
+          <line x1="0" y1="0" x2="0" y2="6" stroke="#ff6b8b" stroke-width="2" opacity=".35"/></pattern>
+      </defs>
+      <g id="vakken"></g>
+    </svg>
     <div id="artikel"><p class="leeg">Kies een artikel bovenaan, plak een link, of sleep een document (PDF of Word) hierheen.</p></div>
     <svg id="spin" viewBox="-60 -60 120 120" aria-hidden="true"></svg>
   </div>
@@ -336,7 +355,11 @@ function stap() {
     } else {
       voegTaakToe(z, zinnen.indexOf(z));
     }
-    wacht = Math.max(wacht, z.soort === "obs" ? 500 : 700);
+    gemarkeerd.push(z);
+    maatMarkeringen();
+    tekenVak(z, tel[z.soort], true);
+    draadTot = performance.now() + 900;
+    wacht = Math.max(wacht, z.soort === "obs" ? 700 : 900);
   }
   toonTeller();
 
@@ -376,6 +399,88 @@ function beweeg(nu) {
 }
 requestAnimationFrame(beweeg);
 
+// ---------- Blokken om belangrijke zinnen ----------
+const KLEUR = { obs: "#5ee0c1", eis: "#b69cff", deadline: "#ff6b8b" };
+const LABEL = { obs: "OBSERVATIE", eis: "EIS", deadline: "DEADLINE" };
+let gemarkeerd = [], laatsteLabel = -100;
+
+function maak(tag, attrs, ouder) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  ouder.append(e);
+  return e;
+}
+
+function tekenVak(z, nr, animeren) {
+  const l = lezer.getBoundingClientRect(), a = artikelEl.getBoundingClientRect();
+  const regels = [...z.el.getClientRects()].filter((r) => r.width > 2);
+  if (!regels.length) return;
+  const pos = (r) => ({ x: r.left - l.left + lezer.scrollLeft, y: r.top - l.top + lezer.scrollTop,
+                        w: r.width, h: r.height });
+  const kleur = KLEUR[z.soort], g = maak("g", {}, $("vakken"));
+  const p = 3;
+  // arcering per regel
+  for (const r of regels.map(pos)) {
+    maak("rect", { class: "arcering", x: r.x - p, y: r.y, width: r.w + 2 * p, height: r.h,
+                   fill: `url(#arcering-${z.soort})` }, g);
+  }
+  // rand die de regels van de zin precies omsluit
+  const alle = regels.map(pos), eerste = alle[0], laatste = alle[alle.length - 1];
+  const links = Math.min(...alle.map((r) => r.x)) - p - 3;
+  const rechts = Math.max(...alle.map((r) => r.x + r.w)) + p + 3;
+  const boven = eerste.y - 3, onder = laatste.y + laatste.h + 3;
+  const x0 = eerste.x - p - 3, xe = laatste.x + laatste.w + p + 3;
+  const y1 = boven, y2 = onder, x1 = links, x2 = rechts;
+  const punten = alle.length === 1
+    ? [[x0, boven], [xe, boven], [xe, onder], [x0, onder]]
+    : [[x0, boven], [rechts, boven], [rechts, laatste.y - 3], [xe, laatste.y - 3], [xe, onder],
+       [links, onder], [links, eerste.y + eerste.h + 3], [x0, eerste.y + eerste.h + 3]];
+  maak("polygon", { class: "rand", points: punten.map((q) => q.join(",")).join(" "), stroke: kleur,
+                    "stroke-linejoin": "round" }, g);
+  // hoekjes, zoals bij een scanner
+  const h = 8;
+  for (const [cx, cy, dx, dy] of [[x0, boven, 1, 1], [alle.length === 1 ? xe : rechts, boven, -1, 1],
+                                  [alle.length === 1 ? x0 : links, onder, 1, -1], [xe, onder, -1, -1]]) {
+    maak("path", { d: `M${cx} ${cy + dy * h} V${cy} H${cx + dx * h}`, stroke: kleur, "stroke-width": 3,
+                   fill: "none", class: "label" }, g);
+  }
+  // lijntje naar een label in de kantlijn (of erboven als er geen ruimte is)
+  const tekst = `${LABEL[z.soort]} ${nr}`, breedte = tekst.length * 6.6 + 14;
+  const kantlijn = a.right - l.left + lezer.scrollLeft + 14;
+  const ruimte = lezer.clientWidth + lezer.scrollLeft - kantlijn;
+  let lx, ly;
+  if (ruimte > breedte + 8) {
+    const midden = (boven + (alle.length === 1 ? onder : eerste.y + eerste.h + 3)) / 2;
+    lx = kantlijn + 10; ly = Math.max(midden - 9, laatsteLabel + 4);  // labels niet over elkaar
+    laatsteLabel = ly + 18;
+    maak("path", { class: "leider", stroke: kleur,
+                   d: `M${alle.length === 1 ? xe : rechts} ${midden} H${kantlijn} L${lx} ${ly + 9}` }, g);
+  } else {
+    lx = x1; ly = y1 - 24;
+    maak("path", { class: "leider", stroke: kleur, d: `M${x1 + 10} ${y1} V${ly + 18}` }, g);
+  }
+  const lab = maak("g", { class: "label" }, g);
+  maak("rect", { x: lx, y: ly, width: breedte, height: 18, rx: 4, fill: "var(--bg)", stroke: kleur }, lab);
+  maak("text", { x: lx + 7, y: ly + 12.5, fill: kleur }, lab).textContent = tekst;
+  if (!animeren) g.querySelectorAll("*").forEach((e) => (e.style.animation = "none", e.style.opacity = 1, e.style.strokeDashoffset = 0));
+}
+
+function maatMarkeringen() {
+  const m = $("markeringen");
+  m.setAttribute("width", lezer.scrollWidth);
+  m.setAttribute("height", lezer.scrollHeight);
+}
+
+function hertekenAlles() {
+  $("vakken").innerHTML = "";
+  laatsteLabel = -100;
+  maatMarkeringen();
+  const tel = {};
+  for (const z of gemarkeerd) { tel[z.soort] = (tel[z.soort] || 0) + 1; tekenVak(z, tel[z.soort], false); }
+}
+let hertekenTimer;
+window.addEventListener("resize", () => { clearTimeout(hertekenTimer); hertekenTimer = setTimeout(hertekenAlles, 150); });
+
 function begin() {
   clearTimeout(timer);
   index = 0; tel = { cijfers: 0, eis: 0, deadline: 0, obs: 0 };
@@ -383,6 +488,7 @@ function begin() {
   document.querySelectorAll(".gelezen,.gevonden,.obs,.eis,.deadline").forEach((e) =>
     e.classList.remove("gelezen", "gevonden", "obs", "eis", "deadline"));
   toonTeller();
+  gemarkeerd = []; laatsteLabel = -100; $("vakken").innerHTML = "";
   $("status").textContent = "";
   lezer.scrollTo({ top: 0 });
   gepauzeerd = false; $("pauze").textContent = "Pauze";

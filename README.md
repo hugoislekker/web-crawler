@@ -63,6 +63,8 @@ Klik in de spin-pagina op **Document openen**, of sleep een PDF- of Word-bestand
 - **deadlines** (rood): zinnen over inleveren of presenteren met een datum, tijd of week;
 - **observaties** (groen): zinnen met cijfers die iets laten zien, zoals een stijging of daling.
 
+Belangrijke zinnen krijgen een gearceerd blok met een rand, en een lijntje naar een label in de kantlijn (EIS 1, DEADLINE 1, OBSERVATIE 1).
+
 Eisen en deadlines komen rechts in de **takenlijst**. Je vinkjes blijven bewaard. Een gescande PDF (een plaatje) kan de spin niet lezen.
 
 Via de opdrachtregel kan het ook: `.venv\Scripts\python.exe documenten.py mijn-PO.pdf`
