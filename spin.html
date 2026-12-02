@@ -674,11 +674,11 @@ function verwerk(animeren) {
     doelX = midden + (m.x - midden) * 0.3; doelY = m.y + 40;
   }
 
-  let wacht = 110;
+  let wacht = 55;
   if (w.zin.kop && !w.zin.getoond && m) {          // een kopje: groot label, zoals in het filmpje
     w.zin.getoond = true;
     toonPop(w.zin.tekst.replace(/^#+\s*/, ""), m, "kop");
-    wacht = 700;
+    wacht = 350;
   }
   if (w.fig) {
     w.el.classList.add("gevonden");
@@ -688,10 +688,10 @@ function verwerk(animeren) {
       if (!w.el.classList.contains("jaar")) trekDraad(w.el, "roze");
       if (!w.el.classList.contains("jaar")) toonPop(w.el.textContent, m);
     }
-    wacht = 600;
+    wacht = 260;
   }
-  if (w.zoek && m) { trekDraad(w.el, "roze"); wacht = Math.max(wacht, 600); }
-  else if (w.term && m) { trekDraad(w.el, "spin"); wacht = Math.max(wacht, 380); }
+  if (w.zoek && m) { trekDraad(w.el, "roze"); wacht = Math.max(wacht, 260); }
+  else if (w.term && m) { trekDraad(w.el, "spin"); wacht = Math.max(wacht, 150); }
   if (w.zin.laatste === index && w.zin.soort) {
     const z = w.zin;
     z.el.classList.add(z.soort);
@@ -708,7 +708,7 @@ function verwerk(animeren) {
     gemarkeerd.push(z);
     if (animeren) maatMarkeringen();
     if (animeren) { tekenVak(z, tel[z.soort], true); trekDraad(z.el, "spin"); }
-    wacht = Math.max(wacht, z.soort === "obs" ? 700 : 900);
+    wacht = Math.max(wacht, z.soort === "obs" ? 300 : 400);
   }
   index++;
   if (!animeren) return 0;
