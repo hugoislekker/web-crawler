@@ -282,7 +282,7 @@ const LINK = /\[([^\]]*)\]\((?:[^()\s]|\([^()]*\))*(?:\s+"(?:[^"\\]|\\.)*")?\)/g
 
 function schoon(md) {
   return md.replace(/\[\[[^\]]+\]\]\((?:[^()\s]|\([^()]*\))*(?:\s+"(?:[^"\\]|\\.)*")?\)/g, "")  // bronnummers [[12]](…)
-           .replace(/\[\d+\]/g, "")                                    // bronnummers [12]
+           .replace(/\[\d+\](?!\()/g, "")                                    // bronnummers [12]
            .replace(/!\[[^\]]*\]\((?:[^()\s]|\([^()]*\))*(?:\s+"(?:[^"\\]|\\.)*")?\)/g, "")  // plaatjes
            .replace(LINK, "$1")
            .replace(/\(\s*https?:\/\/\S*\s+([^"()]*?)\s*"[^"]*"\s*\)/g, "$1")  // kapotte links met spaties
