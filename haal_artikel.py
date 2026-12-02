@@ -1,0 +1,66 @@
+"""Haal een artikel op en sla het op als nette tekst (Markdown).
+
+Gebruik:
+    python haal_artikel.py https://voorbeeld.nl/artikel
+
+Het resultaat komt in de map 'resultaten/'.
+"""
+
+import asyncio
+import re
+import sys
+from datetime import datetime
+from pathlib import Path
+
+from crawl4ai import AsyncWebCrawler, BrowserConfig, CacheMode, CrawlerRunConfig
+from crawl4ai.content_filter_strategy import PruningContentFilter
+from crawl4ai.markdown_generation_strategy import DefaultMarkdownGenerator
+
+RESULTATEN = Path(__file__).parent / "resultaten"
+
+
+def bestandsnaam(url: str) -> str:
+    """Maak van een URL een veilige bestandsnaam."""
+    naam = re.sub(r"^https?://", "", url)
+    naam = re.sub(r"[^a-zA-Z0-9]+", "-", naam).strip("-")
+    return naam[:80] or "artikel"
+
+
+async def haal_op(url: str) -> Path:
+    browser = BrowserConfig(headless=True)
+    run = CrawlerRunConfig(
+        cache_mode=CacheMode.BYPASS,
+        # Haal menu's, advertenties en andere rommel weg, houd de hoofdtekst over.
+        markdown_generator=DefaultMarkdownGenerator(
+            content_filter=PruningContentFilter(threshold=0.45)
+        ),
+        excluded_tags=["nav", "footer", "header", "aside", "form"],
+        check_robots_txt=True,  # respecteer de regels van de website
+    )
+
+    async with AsyncWebCrawler(config=browser) as crawler:
+        resultaat = await crawler.arun(url=url, config=run)
+
+    if not resultaat.success:
+        raise RuntimeError(f"Ophalen mislukt: {resultaat.error_message}")
+
+    tekst = resultaat.markdown.fit_markdown or resultaat.markdown.raw_markdown
+    titel = (resultaat.metadata or {}).get("title") or url
+
+    RESULTATEN.mkdir(exist_ok=True)
+    pad = RESULTATEN / f"{bestandsnaam(url)}.md"
+    pad.write_text(
+        f"# {titel}\n\nBron: {url}\nOpgehaald: {datetime.now():%Y-%m-%d %H:%M}\n\n---\n\n{tekst}",
+        encoding="utf-8",
+    )
+    woorden = len(tekst.split())
+    print(f"Klaar: {titel}")
+    print(f"{woorden} woorden opgeslagen in {pad}")
+    return pad
+
+
+if __name__ == "__main__":
+    if len(sys.argv) != 2:
+        print("Gebruik: python haal_artikel.py <url>")
+        sys.exit(1)
+    asyncio.run(haal_op(sys.argv[1]))
