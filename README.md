@@ -5,12 +5,12 @@ Gebouwd op [Crawl4AI](https://github.com/unclecode/crawl4ai) (gratis, Apache 2.0
 
 ## Installeren (Windows, eenmalig)
 
-1. Installeer **Python 3.12 of nieuwer** van https://www.python.org/downloads/
+1. Installeer **Python 3.13** (nog niet 3.14 of 3.15: daar werkt Crawl4AI nog niet op). Bijvoorbeeld met `winget install -e --id Python.Python.3.13`.
    Vink tijdens de installatie **"Add python.exe to PATH"** aan.
 2. Open PowerShell in deze map en voer uit:
 
 ```powershell
-python -m venv .venv
+py -3.13 -m venv .venv
 .venv\Scripts\activate
 pip install -r requirements.txt
 crawl4ai-setup
