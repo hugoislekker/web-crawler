@@ -77,10 +77,10 @@ Via de opdrachtregel kan het ook: `.venv\Scripts\python.exe documenten.py mijn-P
 
 Elke keer dat je `prijzen.py` draait, wordt de prijs bewaard in `prijzen.csv`. Je ziet dan of het product goedkoper of duurder is geworden, en wat de laagste prijs ooit was. Sommige winkels blokkeren crawlers; dan lukt het bij die winkel niet.
 
-Elke dag automatisch om 9:00 controleren (eenmalig instellen in PowerShell, in deze map):
+Elke dag automatisch om 9:00 controleren (eenmalig instellen in PowerShell, in deze map; werkt alleen als het pad naar de map geen spaties heeft):
 
 ```powershell
-schtasks /Create /SC DAILY /ST 09:00 /TN "Prijzen volgen" /TR "\"$PWD\.venv\Scripts\python.exe\" \"$PWD\prijzen.py\""
+schtasks /Create /SC DAILY /ST 09:00 /TN "Prijzen volgen" /TR "$PWD\.venv\Scripts\python.exe $PWD\prijzen.py"
 ```
 
 Stoppen: `schtasks /Delete /TN "Prijzen volgen"`.
