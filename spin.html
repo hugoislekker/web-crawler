@@ -515,9 +515,8 @@ let draden = [];       // dunne draden van het lijf naar vondsten
 let kanteling = 0;
 
 function rustpunt(p) { return { x: spinX + p.rx, y: spinY + p.ry }; }
-function zetVoetenNeer() { for (const p of poten) { p.voet = rustpunt(p); p.stap = null; p.vastTot = 0; } }
+function zetVoetenNeer() { for (const p of poten) { p.voet = rustpunt(p); p.reik = null; p.w = 0; p.vastTot = 0; } }
 
-function startStap(p, doel, nu, duur) { p.stap = { van: { ...p.voet }, naar: doel, t0: nu, duur }; }
 
 function trekDraad(el, soort) {
   const m = middenVan(el), nu = performance.now();
@@ -533,34 +532,33 @@ function trekDraad(el, soort) {
     if (d < kleinst) { kleinst = d; beste = p; }
   }
   if (beste && kleinst < 420) {
-    startStap(beste, { x: m.x, y: m.y }, nu, 100 / Math.sqrt(snelheid));
+    beste.reik = { x: m.x, y: m.y };
     beste.vastTot = nu + 1800 / Math.sqrt(snelheid);
   }
 }
 
-function werkPotenBij(nu) {
+// Vloeiend lopen: elke poot beweegt in een doorlopende golf (vier tegelijk,
+// om en om), hoe sneller het lijf gaat, hoe grotere passen. Geen schokken.
+let loopfase = 0, richtX = 0, richtY = 1, tempo = 0;
+function werkPotenBij(nu, dt, vx, vy) {
   if (!poten[0].voet) zetVoetenNeer();
-  const duur = 90 / Math.sqrt(snelheid);
-  const bezig = poten.filter((p) => p.stap);
+  const v = Math.hypot(vx, vy);                       // pixels per milliseconde
+  tempo += (Math.min(1, v / 0.25) - tempo) * Math.min(1, dt / 180);
+  if (v > 0.002) { richtX += (vx / v - richtX) * 0.08; richtY += (vy / v - richtY) * 0.08; }
+  const rl = Math.hypot(richtX, richtY) || 1;
+  loopfase += dt * (0.004 + 0.016 * tempo);
   for (const p of poten) {
-    if (p.stap) {
-      const t = Math.min(1, (nu - p.stap.t0) / p.stap.duur);
-      const e = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
-      p.voet = { x: p.stap.van.x + (p.stap.naar.x - p.stap.van.x) * e,
-                 y: p.stap.van.y + (p.stap.naar.y - p.stap.van.y) * e - Math.sin(Math.PI * t) * 10 };
-      if (t >= 1) p.stap = null;
-      continue;
-    }
-    if (nu < p.vastTot) continue;                              // houdt de vondst vast
-    const rp = rustpunt(p), ver = Math.hypot(p.voet.x - rp.x, p.voet.y - rp.y);
-    const terug = p.vastTot && nu >= p.vastTot;
-    if (!terug && ver < 20) continue;
-    if (!terug && (bezig.some((q) => q.groep !== p.groep) || bezig.length >= 4)) continue;
-    const vx = doelX - spinX, vy = doelY - spinY, v = Math.hypot(vx, vy) || 1;
-    const voor = Math.min(v, 30);
-    startStap(p, { x: rp.x + vx / v * voor, y: rp.y + vy / v * voor }, nu, duur);
-    p.vastTot = 0;
-    bezig.push(p);
+    const rp = rustpunt(p);
+    const golf = loopfase + (p.groep ? Math.PI : 0) + p.i * 0.35;
+    const pas = Math.sin(golf) * 22 * tempo;           // voet zwaait naar voren en achteren
+    const til = Math.max(0, Math.cos(golf)) * 10 * tempo;  // en komt even omhoog
+    const lx = rp.x + richtX / rl * pas, ly = rp.y + richtY / rl * pas - til;
+    // reiken naar een vondst: zacht erheen en weer terug
+    const doelW = p.reik && nu < p.vastTot ? 1 : 0;
+    p.w = (p.w || 0) + (doelW - (p.w || 0)) * Math.min(1, dt / 120);
+    if (p.w < 0.01) p.reik = doelW ? p.reik : null;
+    const e = p.w * p.w * (3 - 2 * p.w);
+    p.voet = p.reik ? { x: lx + (p.reik.x - lx) * e, y: ly + (p.reik.y - ly) * e } : { x: lx, y: ly };
   }
 }
 
@@ -673,7 +671,7 @@ function verwerk(animeren) {
   if (m) {
     // het lijf loopt rustig mee: niet elk woord heen en weer, maar half naar het midden van de tekst
     const midden = artikelEl.offsetLeft + artikelEl.offsetWidth / 2;
-    doelX = midden + (m.x - midden) * 0.3; doelY = m.y + 40;
+    doelX = midden + (m.x - midden) * 0.25; doelY = m.y + 40;
   }
 
   let wacht = 30;
@@ -748,20 +746,22 @@ function voegToeAanLijst(id, tekst, el) {
   $(id).append(li);
 }
 
-let vorige = 0;
+let vorige = 0, snelX = 0, snelY = 0;
 function beweeg(nu) {
   const dt = Math.min(64, nu - (vorige || nu)); vorige = nu;
   // rustig en soepel naar het doel, met een maximale snelheid
-  const dx = doelX - spinX, dy = doelY - spinY, afstand = Math.hypot(dx, dy);
-  if (afstand > 0.3) {
-    const max = 0.8 * snelheid * dt;                          // pixels per frame
-    const zacht = afstand * (1 - Math.exp(-dt * 0.02 * snelheid));
-    const s = Math.min(zacht, max);
-    spinX += dx / afstand * s; spinY += dy / afstand * s;
+  // een veer: het lijf versnelt en remt zacht af, zonder te schokken
+  const dx = doelX - spinX, dy = doelY - spinY;
+  const k = 0.00004 * (0.6 + snelheid * 0.4), demp = 2 * Math.sqrt(k);
+  for (let t = 0; t < dt; t += 8) {
+    const h = Math.min(8, dt - t);
+    snelX += ((doelX - spinX) * k - snelX * demp) * h;
+    snelY += ((doelY - spinY) * k - snelY * demp) * h;
+    spinX += snelX * h; spinY += snelY * h;
   }
   // lopen: de poten zwaaien mee met de afgelegde weg, het lijf helt licht over
   kanteling += ((Math.max(-1, Math.min(1, dx / 150)) * 0.2) - kanteling) * 0.04;
-  werkPotenBij(nu);
+  werkPotenBij(nu, dt, snelX, snelY);
   tekenSpinNu(nu);
   $("live").classList.toggle("aan", !gepauzeerd && index < woorden.length && woorden.length > 0);
   $("live").textContent = !woorden.length ? "KLAAR" : gepauzeerd ? "PAUZE" : index < woorden.length ? "LEEST" : "KLAAR";
