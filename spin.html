@@ -543,15 +543,17 @@ let loopfase = 0, richtX = 0, richtY = 1, tempo = 0;
 function werkPotenBij(nu, dt, vx, vy) {
   if (!poten[0].voet) zetVoetenNeer();
   const v = Math.hypot(vx, vy);                       // pixels per milliseconde
-  tempo += (Math.min(1, v / 0.25) - tempo) * Math.min(1, dt / 180);
-  if (v > 0.002) { richtX += (vx / v - richtX) * 0.08; richtY += (vy / v - richtY) * 0.08; }
+  // tempo verandert heel geleidelijk, en de poten blijven altijd een beetje bewegen
+  const doelTempo = woorden.length && index < woorden.length && !gepauzeerd ? Math.max(0.55, Math.min(1, v / 0.2)) : Math.min(1, v / 0.2);
+  tempo += (doelTempo - tempo) * Math.min(1, dt / 500);
+  if (v > 0.002) { richtX += (vx / v - richtX) * 0.03; richtY += (vy / v - richtY) * 0.03; }
   const rl = Math.hypot(richtX, richtY) || 1;
-  loopfase += dt * (0.004 + 0.016 * tempo);
+  loopfase += dt * (0.003 + 0.009 * tempo);
   for (const p of poten) {
     const rp = rustpunt(p);
     const golf = loopfase + (p.groep ? Math.PI : 0) + p.i * 0.35;
-    const pas = Math.sin(golf) * 22 * tempo;           // voet zwaait naar voren en achteren
-    const til = Math.max(0, Math.cos(golf)) * 10 * tempo;  // en komt even omhoog
+    const pas = Math.sin(golf) * 40 * tempo;           // voet zwaait naar voren en achteren
+    const til = (1 - Math.cos(golf * 2)) * 0.5 * 14 * tempo * (Math.cos(golf) > 0 ? 1 : 0.3);  // en komt even omhoog
     const lx = rp.x + richtX / rl * pas, ly = rp.y + richtY / rl * pas - til;
     // reiken naar een vondst: zacht erheen en weer terug
     const doelW = p.reik && nu < p.vastTot ? 1 : 0;
