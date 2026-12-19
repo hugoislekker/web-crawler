@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Buurtmarkt – Hamburgers met korting</title>
+<style>
+  :root { --groen:#1f7a4d; --oranje:#ff7a1a; --geel:#ffd43b; --rood:#e03131; --grijs:#f4f2ee; --tekst:#222; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family: "Segoe UI", Arial, sans-serif; color:var(--tekst); background:var(--grijs); position:relative; overflow-x:hidden; }
+
+  /* Achtergrond: hamster + teksten */
+  .achtergrond { position:fixed; inset:0; z-index:0; pointer-events:none; overflow:hidden; }
+  .achtergrond .slogan { position:absolute; font-weight:900; text-transform:uppercase; color:var(--oranje); opacity:.13; white-space:nowrap; transform:rotate(-12deg); }
+  .s1 { top:12%; left:-4%; font-size:9vw; }
+  .s2 { top:48%; left:20%; font-size:13vw; color:var(--groen) !important; }
+  .s3 { top:80%; left:-2%; font-size:7vw; }
+  .achtergrond svg { position:absolute; right:-40px; bottom:-30px; width:min(46vw,520px); opacity:.22; }
+
+  header, nav, main, footer { position:relative; z-index:1; }
+  header { background:var(--groen); color:#fff; display:flex; align-items:center; gap:24px; padding:14px 32px; }
+  .logo { font-size:28px; font-weight:900; letter-spacing:-1px; }
+  .logo span { color:var(--geel); }
+  .zoek { flex:1; } .zoek input { width:100%; padding:11px 16px; border-radius:24px; border:0; font-size:15px; }
+  .mandje { background:var(--geel); color:#222; font-weight:700; padding:10px 18px; border-radius:24px; }
+  nav { background:#fff; padding:10px 32px; font-size:14px; color:#666; border-bottom:1px solid #ddd; }
+  nav b { color:var(--groen); }
+
+  .banner { margin:24px 32px; background:linear-gradient(110deg,var(--oranje),#ffa94d); color:#fff; border-radius:18px; padding:28px 36px; display:flex; align-items:center; justify-content:space-between; gap:20px; box-shadow:0 6px 20px rgba(0,0,0,.12); }
+  .banner h1 { margin:0; font-size:44px; font-weight:900; text-shadow:2px 2px 0 rgba(0,0,0,.15); }
+  .banner p { margin:6px 0 0; font-size:20px; font-weight:600; }
+  .banner .ham { font-size:64px; font-weight:900; color:var(--geel); transform:rotate(-6deg); text-shadow:3px 3px 0 #c2410c; }
+
+  main { display:grid; grid-template-columns:230px 1fr; gap:24px; padding:0 32px 40px; }
+  aside { background:#fff; border-radius:14px; padding:18px; height:fit-content; }
+  aside h3 { margin:0 0 10px; font-size:16px; }
+  aside label { display:block; padding:5px 0; font-size:14px; cursor:pointer; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); gap:18px; }
+  .kaart { background:#fff; border-radius:14px; padding:14px; display:flex; flex-direction:column; position:relative; box-shadow:0 2px 6px rgba(0,0,0,.06); transition:transform .15s; }
+  .kaart:hover { transform:translateY(-3px); }
+  .badge { position:absolute; top:12px; left:12px; background:var(--geel); color:#222; font-weight:900; font-size:13px; padding:5px 10px; border-radius:6px; transform:rotate(-4deg); box-shadow:2px 2px 0 var(--oranje); }
+  .kaart svg { width:100%; height:130px; margin:18px 0 8px; }
+  .naam { font-weight:600; font-size:15px; min-height:40px; }
+  .info { font-size:12px; color:#777; margin:4px 0 10px; }
+  .prijs { display:flex; align-items:baseline; gap:8px; margin-top:auto; }
+  .oud { text-decoration:line-through; color:#999; font-size:14px; }
+  .nieuw { font-size:26px; font-weight:900; color:var(--rood); }
+  .knop { margin-top:10px; background:var(--groen); color:#fff; border:0; border-radius:22px; padding:10px; font-weight:700; cursor:pointer; font-size:14px; }
+  .knop:hover { background:#16603b; }
+  footer { text-align:center; font-size:12px; color:#888; padding:20px; }
+  .toast { position:fixed; bottom:24px; left:50%; transform:translateX(-50%); background:#222; color:#fff; padding:12px 22px; border-radius:24px; opacity:0; transition:opacity .3s; z-index:5; }
+  @media (max-width:760px){ main{grid-template-columns:1fr;} .banner{flex-direction:column;text-align:center} .banner h1{font-size:32px} }
+</style>
+</head>
+<body>
+
+<div class="achtergrond" aria-hidden="true">
+  <div class="slogan s1">Hamburgers met korting!!</div>
+  <div class="slogan s2">Hamsteren!!</div>
+  <div class="slogan s3">Hamburgers met korting!!</div>
+  <!-- Eigen getekende hamster -->
+  <svg viewBox="0 0 300 300">
+    <ellipse cx="150" cy="190" rx="110" ry="95" fill="#d9a066"/>
+    <ellipse cx="150" cy="215" rx="70" ry="60" fill="#f6dfc0"/>
+    <circle cx="80" cy="95" r="28" fill="#d9a066"/><circle cx="80" cy="95" r="15" fill="#f4a6a6"/>
+    <circle cx="220" cy="95" r="28" fill="#d9a066"/><circle cx="220" cy="95" r="15" fill="#f4a6a6"/>
+    <ellipse cx="150" cy="140" rx="90" ry="75" fill="#d9a066"/>
+    <ellipse cx="95" cy="165" rx="35" ry="28" fill="#f6dfc0"/><ellipse cx="205" cy="165" rx="35" ry="28" fill="#f6dfc0"/>
+    <circle cx="118" cy="130" r="9" fill="#222"/><circle cx="182" cy="130" r="9" fill="#222"/>
+    <circle cx="121" cy="127" r="3" fill="#fff"/><circle cx="185" cy="127" r="3" fill="#fff"/>
+    <ellipse cx="150" cy="152" rx="8" ry="6" fill="#c2565b"/>
+    <path d="M140 162 q10 10 20 0" stroke="#222" stroke-width="3" fill="none"/>
+    <!-- burger in de pootjes -->
+    <ellipse cx="150" cy="235" rx="52" ry="22" fill="#e3a44b"/>
+    <rect x="98" y="238" width="104" height="10" rx="5" fill="#7a3e1d"/>
+    <rect x="100" y="234" width="100" height="6" rx="3" fill="#6cc04a"/>
+    <path d="M98 250 h104 a10 10 0 0 1 -10 14 h-84 a10 10 0 0 1 -10 -14z" fill="#e3a44b"/>
+    <ellipse cx="95" cy="245" rx="14" ry="10" fill="#d9a066"/><ellipse cx="205" cy="245" rx="14" ry="10" fill="#d9a066"/>
+  </svg>
+</div>
+
+<header>
+  <div class="logo">Buurt<span>markt</span></div>
+  <div class="zoek"><input placeholder="Zoek in 20.000 producten..." aria-label="Zoeken"></div>
+  <div class="mandje">🛒 <span id="aantal">0</span> · €<span id="totaal">0,00</span></div>
+</header>
+<nav>Home › Vlees, kip, vis › Burgers & gehakt › <b>Hamburgers</b></nav>
+
+<section class="banner" style="position:relative;z-index:1">
+  <div>
+    <h1>Hamburgers met korting!!</h1>
+    <p>Alleen deze week · geldig t/m zondag 27 december</p>
+  </div>
+  <div class="ham">Hamsteren!!</div>
+</section>
+
+<main>
+  <aside>
+    <h3>Filter</h3>
+    <label><input type="checkbox" data-f="rund" checked> Rund</label>
+    <label><input type="checkbox" data-f="kip" checked> Kip</label>
+    <label><input type="checkbox" data-f="vega" checked> Vegetarisch</label>
+    <label><input type="checkbox" data-f="varken" checked> Varken & mix</label>
+    <h3 style="margin-top:16px">Sorteer</h3>
+    <select id="sort" style="width:100%;padding:8px;border-radius:8px">
+      <option value="korting">Meeste korting</option>
+      <option value="laag">Prijs laag-hoog</option>
+      <option value="hoog">Prijs hoog-laag</option>
+    </select>
+  </aside>
+  <div class="grid" id="grid"></div>
+</main>
+
+<footer>Buurtmarkt is een fictieve supermarkt. Producten en prijzen zijn verzonnen.</footer>
+<div class="toast" id="toast"></div>
+
+<script>
+const producten = [
+  { n:"Rundvleesburgers 4 stuks", i:"400 g · €12,48 per kg", o:6.49, p:4.99, b:"25% korting", t:"rund", kleur:"#7a3e1d" },
+  { n:"Angus beef burgers 2 stuks", i:"300 g · Ierse Angus", o:5.99, p:3.99, b:"2e halve prijs", t:"rund", kleur:"#6b2f14" },
+  { n:"Smashburgers dun 6 stuks", i:"360 g · ideaal voor de bakplaat", o:5.29, p:3.69, b:"30% korting", t:"rund", kleur:"#8a4a22" },
+  { n:"Kipburgers krokant 4 stuks", i:"360 g · gepaneerd", o:4.79, p:2.39, b:"1+1 gratis", t:"kip", kleur:"#d68a35" },
+  { n:"Kipburgers naturel 4 stuks", i:"400 g · scharrel", o:5.49, p:4.39, b:"20% korting", t:"kip", kleur:"#e0b07a" },
+  { n:"Plantaardige burgers 2 stuks", i:"226 g · op basis van soja", o:4.49, p:2.99, b:"2 voor €5", t:"vega", kleur:"#6e4530" },
+  { n:"Groenteburgers 4 stuks", i:"320 g · met wortel en erwt", o:2.99, p:1.99, b:"€1 korting", t:"vega", kleur:"#c79a3d" },
+  { n:"Halfom burgers 8 stuks", i:"640 g · rund & varken", o:7.99, p:5.49, b:"Hamsterdeal", t:"varken", kleur:"#91502a" },
+  { n:"BBQ burgers grillsaus 4 stuks", i:"440 g · gemarineerd", o:5.99, p:4.49, b:"25% korting", t:"varken", kleur:"#7d2e17" },
+  { n:"Burgerbroodjes brioche 4 stuks", i:"200 g · bij elke burgerdeal", o:2.49, p:1.49, b:"40% korting", t:"rund", kleur:"#e3a44b", brood:true },
+];
+const euro = v => v.toFixed(2).replace(".", ",");
+const burgerSVG = (k, brood) => `<svg viewBox="0 0 200 130">
+  <ellipse cx="100" cy="122" rx="80" ry="6" fill="#0001"/>
+  <path d="M30 60 a70 45 0 0 1 140 0z" fill="#e3a44b"/>
+  ${[50,75,100,125,150].map((x,i)=>`<ellipse cx="${x}" cy="${35+(i%2)*8}" rx="3" ry="1.6" fill="#fff8"/>`).join("")}
+  ${brood ? "" : `<path d="M28 60 h144 l-8 8 l-10 -6 l-12 8 l-12 -7 l-12 8 l-12 -7 l-12 8 l-12 -7 l-12 8 l-12 -7 l-10 6z" fill="#6cc04a"/>
+  <rect x="26" y="66" width="148" height="10" fill="#ffc83d"/>
+  <rect x="30" y="74" width="140" height="22" rx="10" fill="${k}"/>`}
+  <path d="M30 ${brood?62:96} h140 a12 12 0 0 1 -12 18 h-116 a12 12 0 0 1 -12 -18z" fill="#d9913a"/>
+</svg>`;
+
+let mand = { aantal:0, totaal:0 };
+function render(){
+  const actief = [...document.querySelectorAll("[data-f]")].filter(c=>c.checked).map(c=>c.dataset.f);
+  const s = document.getElementById("sort").value;
+  const lijst = producten.filter(p=>actief.includes(p.t)).sort((a,b)=>
+    s==="laag" ? a.p-b.p : s==="hoog" ? b.p-a.p : (b.o-b.p)/b.o-(a.o-a.p)/a.o);
+  document.getElementById("grid").innerHTML = lijst.map(p=>`
+    <div class="kaart">
+      <div class="badge">${p.b}</div>
+      ${burgerSVG(p.kleur, p.brood)}
+      <div class="naam">${p.n}</div>
+      <div class="info">${p.i}</div>
+      <div class="prijs"><span class="oud">€${euro(p.o)}</span><span class="nieuw">€${euro(p.p)}</span></div>
+      <button class="knop" data-n="${p.n}" data-p="${p.p}">+ In mandje</button>
+    </div>`).join("");
+}
+document.addEventListener("change", e => { if (e.target.matches("[data-f], #sort")) render(); });
+document.addEventListener("click", e => {
+  const k = e.target.closest(".knop"); if (!k) return;
+  mand.aantal++; mand.totaal += +k.dataset.p;
+  document.getElementById("aantal").textContent = mand.aantal;
+  document.getElementById("totaal").textContent = euro(mand.totaal);
+  const t = document.getElementById("toast");
+  t.textContent = `${k.dataset.n} toegevoegd — Hamsteren!! 🐹`;
+  t.style.opacity = 1; clearTimeout(t._h); t._h = setTimeout(()=>t.style.opacity=0, 1800);
+});
+render();
+</script>
+</body>
+</html>
